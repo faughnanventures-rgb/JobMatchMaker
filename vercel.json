@@ -1,5 +1,11 @@
 {
   "outputDirectory": "public",
+  "functions": {
+    "api/pull.js": {
+      "maxDuration": 300,
+      "includeFiles": "{data/**,public/data/jobs.json}"
+    }
+  },
   "headers": [
     {
       "source": "/(.*)",

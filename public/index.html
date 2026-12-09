@@ -27,7 +27,7 @@
     </nav>
   </header>
   <div class="runline">
-    <button type="button" class="btn" id="runBtn" data-action="runNow">Check for new jobs now</button>
+    <button type="button" class="btn" id="runBtn" data-action="runNow">Pull fresh jobs now</button>
     <span id="runMsg" role="status"></span>
     <div id="runBar" hidden><progress id="runProg" max="100" value="0" aria-label="Progress of the job check"></progress></div>
   </div>
@@ -38,6 +38,10 @@
     <section id="jobsView" aria-labelledby="jobsH">
       <h2 id="jobsH" class="sr">Jobs</h2>
       <div class="tabs" id="tabs" role="group" aria-label="Job lists"></div>
+      <div class="layout" role="group" aria-label="Show jobs as">
+        <button type="button" data-action="layout" data-layout="table" aria-pressed="true">Table</button>
+        <button type="button" data-action="layout" data-layout="cards" aria-pressed="false">Full details</button>
+      </div>
       <details class="filt" id="filt"><summary>Filter and sort</summary><div class="filters">
         <label>Employer <select id="fType">
           <option value="">All</option><option value="renewable">Renewable energy</option><option value="conservation">Conservation and research</option>
@@ -58,7 +62,7 @@
         <label>Sort <select id="fSort"><option value="new">Newest</option><option value="pay">Highest pay</option><option value="star">Starred first</option><option value="due">Closing soonest</option><option value="fit">Best fit</option></select></label>
       </div></details>
       <div class="sheet">
-        <div class="sheet-head" aria-hidden="true">
+        <div class="sheet-head" id="sheetHead" aria-hidden="true">
           <div>Open and deadline</div><div>Company</div><div>Job</div><div>Pay</div><div>Where</div><div>Why it fits</div><div>Concerns</div><div>Your status</div>
         </div>
         <div id="rows"></div>

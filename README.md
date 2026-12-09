@@ -6,6 +6,11 @@ No personal names or details are stored in this project. The match criteria live
 
 See `SECURITY.md` for the security review and `QA-REPORT.md` for what was tested.
 
+
+## How the job list updates
+
+The site pulls fresh jobs itself. When someone opens it and the list is more than 6 hours old, it reads every company site and job board right then (about a minute or two, with a Searching bar), and the Pull fresh jobs now button does the same any time. The result is kept in that browser. No GitHub Actions run or schedule is needed. The function is `api/pull.js`. The GitHub workflow is still in the repo but is not required.
+
 ## Launch (about 20 minutes)
 
 1. **Create the repository.** On GitHub, make a new **private** repository. Then either:
