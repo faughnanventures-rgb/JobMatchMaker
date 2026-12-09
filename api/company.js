@@ -27,7 +27,7 @@ export default async function handler(req, res) {
     let added = false;
     if (entry) {
       entry.careers = careers; entry.ats = 'auto';
-      for (const k of ['token', 'host', 'tenant', 'site', 'skip']) delete entry[k];
+      for (const k of ['token', 'host', 'tenant', 'site', 'board', 'cid', 'ccId', 'skip', 'manual']) delete entry[k];
     } else {
       if (data.companies.length >= 300) return res.status(400).json({ error: 'The watch list is full.' });
       let id = slug(name) || 'company';

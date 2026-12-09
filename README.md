@@ -9,7 +9,7 @@ See `SECURITY.md` for the security review and `QA-REPORT.md` for what was tested
 
 ## Other kinds of work
 
-Besides environmental and conservation roles, the job boards are also searched for other remote work his skills carry over to (project management, operations, research, compliance, consulting, writing, customer and partner work, AI training, Spanish and bilingual roles). The searches are listed under otherSearches in data/profile.json. These other roles are kept only when the listing is open worldwide or to Barbados and its listed pay reaches minBase ($80,000 a year, or the same over a year for hourly or daily pay). They carry an "Other field" tag, and the Kind of work filter shows either group on its own.
+Besides environmental and conservation roles, the job boards are also searched for other remote work his skills carry over to (project management, operations, research, compliance, consulting, writing, customer and partner work, AI training, Spanish and bilingual roles). The searches are listed under otherSearches in data/profile.json. These other roles are kept when the listing is open worldwide or to Barbados, or is on site or hybrid in the Caribbean or Central America (where his Spanish helps). If pay is listed it has to reach minBase ($80,000 a year, or the same over a year for hourly or daily pay). Roles with no pay listed are kept and tagged "Pay not listed". Roles that need a license, certification, or an unrelated degree are left out. They carry an "Other field" tag, and the Kind of work filter shows either group on its own.
 
 Other roles that need a license, certification or special degree he does not have are left out. That covers nursing and other health care, legal and bar admission, CPA and financial licenses, teaching, therapy and counseling, and roles that require a PhD, MD or law degree. The check looks at the title and at the description (needsCredential in crawler/analyze.js). He has a master's in environmental studies (education in data/profile.json), so a role asking for a master's in that or a related field, or any master's, stays in. One that requires a master's in an unrelated field, like an MBA, MSW or MPH, is left out unless it also accepts a related degree. Environmental roles are not affected.
 
@@ -43,7 +43,9 @@ For each company that could not be read:
 
 1. Open its careers page in a browser and click any job.
 2. Look at the address bar. If you see `greenhouse.io/NAME`, `jobs.lever.co/NAME`, `jobs.ashbyhq.com/NAME`, `NAME.breezy.hr`, or `NAME.wdN.myworkdayjobs.com/SITE`, put that link in the company's `careers` field in `data/companies.json`.
-3. If it uses something else, add `"skip": "uses an unsupported hiring system"` to pause it.
+3. If it uses something else, add `"manual": "the reason"` to keep it on the list of sites to check by hand without trying to read it, or `"skip": "the reason"` to pause it.
+
+Teamtailor (`NAME.teamtailor.com`) and JazzHR (`NAME.applytojob.com`) pages are read too. A careers page that lists only jobs outside his field, or says it has no openings, counts as read with nothing to show.
 
 Commit the change, then run the workflow again.
 
@@ -66,8 +68,9 @@ The first three are open to anyone who has the site link. In place of a passphra
 Job boards are a second source. Their listings are marked "From a job board" with a blue edge, can be hidden with the "Job board listings" checkbox, and are dropped when the same job is already found on a company's own site.
 
 - **Himalayas** is read with no setup. It lists remote jobs worldwide, along with the countries each one is open to, so it is the best source for work-from-anywhere roles and contract work. Its terms ask that listings link to its own apply link and credit Himalayas, which the dashboard does.
-- **Remotive**, **Jobicy**, and **Working Nomads** are read with no setup. They lean toward tech, so expect few matches.
-- **ReliefWeb**, run by the UN, lists international development and conservation jobs and short consultancies, many in Latin America and the Caribbean and many in Spanish. It needs a free app name that ReliefWeb approves. Request one at apidoc.reliefweb.int, then add it in GitHub as the secret `RELIEFWEB_APPNAME`.
+- **Remotive**, **We Work Remotely**, **Jobicy**, and **Working Nomads** are read with no setup. They lean toward tech, so expect few environmental matches, but they add other kinds of remote work. We Work Remotely asks that listings credit it and link back, which the dashboard does.
+- **Climatebase** and **Devex** have no public feed, so they can't be read automatically. They show in the problem report as a reminder to search them by hand.
+- **ReliefWeb**, run by the UN, lists international development and conservation jobs and short consultancies, many in Latin America and the Caribbean and many in Spanish. It needs a free app name that ReliefWeb approves. Request one at apidoc.reliefweb.int. Once it is approved, add it in Vercel (Settings, Environment Variables) as `RELIEFWEB_APPNAME` and redeploy, so the Pull fresh jobs button uses it. Add it in GitHub as a secret with the same name too if you use the scheduled check.
 - **Adzuna** covers far more. Get a free key at developer.adzuna.com, then in GitHub open Settings, Secrets and variables, Actions, and add `ADZUNA_APP_ID` and `ADZUNA_APP_KEY`.
 - **USAJOBS** covers federal jobs, including the Smithsonian and the Fish and Wildlife Service, and lists closing dates. Get a free key at developer.usajobs.gov, then add `USAJOBS_KEY` and `USAJOBS_EMAIL` the same way.
 
@@ -97,8 +100,8 @@ Editing `data/companies.json` or `data/profile.json` directly on GitHub also sta
 
 ## What counts as a match
 
-- Fully remote roles, on site or hybrid roles in South Florida, roles based in Central America, and roles based in Barbados or the wider Caribbean. The place lists are in `data/profile.json`.
-- Pay floor: $80,000 base, or $50,000 for Barbados and Caribbean roles. If a posting lists a pay range, the low end has to meet the floor. Postings with no pay listed are kept and say so. Pay shown in Barbados dollars is converted at 2 to 1.
+- Fully remote roles, on site or hybrid roles in South Florida, and on site or hybrid roles in Barbados, the wider Caribbean, or Central America. The place lists (`localPlaces`, `barbadosPlaces`, `caribbeanPlaces`, `fieldRegions`) are in `data/profile.json`.
+- Pay floor: $80,000 base, or $50,000 for Barbados roles and roles at Caribbean-based employers. If a posting lists a pay range, the low end has to meet the floor. Postings with no pay listed are kept and say so. Pay shown in Barbados dollars is converted at 2 to 1.
 - Contract and consulting gigs are compared against a $55 an hour floor, or about $440 a day for day rates. A gig is a posting that says contract, freelance, consultancy, 1099, or terms of reference. A "Consultant" title alone at a consulting firm is treated as a salaried job.
 - Each remote job says whether it can be done from outside the US: **Work from anywhere** (the posting or board says worldwide, anywhere, or a region like Latin America or the Caribbean), **US only** (it limits where you live to the US), or **Ask about working abroad** (it doesn't say). Being required to be allowed to work in the US is not counted as a limit. The "Work from abroad" filter uses this.
 - Spanish, Latin America, and the Caribbean count in the job's favor (`languages` in `data/profile.json`). Those jobs get a "Spanish a plus" tag and rank higher under "Best fit". A posting that asks for fluent Spanish gets a note to check the level.

@@ -1,5 +1,5 @@
 {
- "_notes": "One entry per employer to watch. type: renewable | conservation | consulting | other. focus 'mixed' adds a no-fossil-fuels caution to every job. region 'Caribbean' skips the remote check. ats 'auto' means the crawler works out the hiring system from the careers page. Add \"skip\": \"reason\" to pause a company.",
+ "_notes": "One entry per employer to watch. type: renewable | conservation | consulting | other. focus 'mixed' adds a no-fossil-fuels caution to every job. region 'Caribbean' skips the remote check. ats 'auto' means the crawler works out the hiring system from the careers page. Add \"skip\": \"reason\" to pause a company. Add \"manual\": \"reason\" for a site that cannot be read automatically; it goes on the list to check by hand.",
  "companies": [
   {
    "id": "174-power-global",
@@ -8,10 +8,9 @@
    "focus": "mixed",
    "region": "US",
    "hq": "Irvine, CA",
-   "about": "Develops, builds, and runs utility-scale solar and battery storage projects in North America. It is an affiliate of Hanwha Group, a large South Korean conglomerate.",
-   "careers": "https://job-boards.greenhouse.io/174powerglobal",
-   "ats": "greenhouse",
-   "token": "174powerglobal"
+   "about": "Develops, builds, and runs utility-scale solar and battery storage projects in North America. It is an affiliate of Hanwha Group, a large South Korean conglomerate. Its old Greenhouse board is closed, and its jobs now appear to be under Hanwha Renewables.",
+   "careers": "https://hanwharenewables.com/careers/",
+   "ats": "auto"
   },
   {
    "id": "plus-power",
@@ -136,8 +135,11 @@
    "region": "US",
    "hq": "Dallas, TX",
    "about": "Owns and operates wind, solar, and storage projects across the US.",
-   "careers": "https://leewardenergy.com/careers",
-   "ats": "auto"
+   "careers": "https://leewardenergy.wd1.myworkdayjobs.com/LeewardCareers",
+   "ats": "workday",
+   "host": "leewardenergy.wd1.myworkdayjobs.com",
+   "tenant": "leewardenergy",
+   "site": "LeewardCareers"
   },
   {
    "id": "arevon",
@@ -158,8 +160,9 @@
    "region": "US",
    "hq": "Oakland, CA",
    "about": "Develops, owns, and operates utility-scale solar and storage.",
-   "careers": "https://primergysolar.com/careers/",
-   "ats": "auto"
+   "careers": "https://primergy.na.teamtailor.com/jobs",
+   "ats": "teamtailor",
+   "host": "primergy.na.teamtailor.com"
   },
   {
    "id": "swift-current",
@@ -181,7 +184,8 @@
    "hq": "Austin, TX",
    "about": "Develops utility-scale solar and storage projects.",
    "careers": "https://treatyoakcleanenergy.teamtailor.com/jobs",
-   "ats": "auto"
+   "ats": "teamtailor",
+   "host": "treatyoakcleanenergy.teamtailor.com"
   },
   {
    "id": "nexamp",
@@ -225,7 +229,8 @@
    "region": "US",
    "about": "Develops hybrid solar, wind, and storage power projects.",
    "careers": "https://brightnightpower.com/about-us/careers",
-   "ats": "auto"
+   "ats": "auto",
+   "manual": "Posts its jobs only on LinkedIn, which this check cannot read. Look there by hand."
   },
   {
    "id": "intersect-power",
@@ -234,9 +239,9 @@
    "focus": "renewable",
    "region": "US",
    "about": "Develops large solar and storage projects, often paired with big electricity users.",
-   "careers": "https://jobs.lever.co/intersectpower",
+   "careers": "https://jobs.lever.co/intersect",
    "ats": "lever",
-   "token": "intersectpower"
+   "token": "intersect"
   },
   {
    "id": "clearway",
@@ -283,7 +288,8 @@
    "hq": "Washington, DC",
    "about": "Museum and research complex that includes tropical research, conservation biology, and environmental research centers.",
    "careers": "https://www.si.edu/careers",
-   "ats": "auto"
+   "ats": "auto",
+   "manual": "Its site blocks automatic reading. Check its careers page by hand."
   },
   {
    "id": "rewi",
@@ -326,7 +332,8 @@
    "hq": "Austin, TX",
    "about": "Nonprofit that works to end bat extinctions, including research on bats and wind energy.",
    "careers": "https://www.batcon.org/about-us/careers/",
-   "ats": "auto"
+   "ats": "auto",
+   "manual": "Its site blocks automatic reading. Check its careers page by hand."
   },
   {
    "id": "defenders",
@@ -337,7 +344,8 @@
    "hq": "Washington, DC",
    "about": "Nonprofit focused on protecting native wildlife and habitat, with policy work on renewable energy siting.",
    "careers": "https://defenders.org/careers",
-   "ats": "auto"
+   "ats": "auto",
+   "manual": "Uses ADP, and its careers page blocks automatic reading. Check it by hand."
   },
   {
    "id": "american-farmland-trust",
@@ -348,7 +356,8 @@
    "hq": "Washington, DC",
    "about": "Nonprofit that protects farmland, with remote solar specialist roles focused on siting solar well on farms.",
    "careers": "https://farmland.org/careers/",
-   "ats": "auto"
+   "ats": "auto",
+   "manual": "Uses Paycom, which this check cannot read. Check its careers page by hand."
   },
   {
    "id": "nwf",
@@ -369,9 +378,11 @@
    "region": "US",
    "hq": "New York, NY",
    "about": "Environmental nonprofit that works on climate, energy, and ecosystems using science and economics.",
-   "careers": "https://careers-edf.icims.com/jobs/search",
-   "ats": "icims",
-   "host": "careers-edf.icims.com"
+   "careers": "https://osv-edf.wd5.myworkdayjobs.com/EDF_External_Careers",
+   "ats": "workday",
+   "host": "osv-edf.wd5.myworkdayjobs.com",
+   "tenant": "osv-edf",
+   "site": "EDF_External_Careers"
   },
   {
    "id": "mass-audubon",
@@ -429,7 +440,8 @@
    "hq": "Encinitas, CA",
    "about": "Environmental and engineering consulting firm with an energy development and permitting practice.",
    "careers": "https://dudek.applytojob.com/apply",
-   "ats": "auto"
+   "ats": "jazzhr",
+   "token": "dudek"
   },
   {
    "id": "west-inc",
@@ -440,7 +452,8 @@
    "hq": "Cheyenne, WY",
    "about": "Environmental and statistical consulting firm that specializes in wildlife studies for wind and solar projects.",
    "careers": "https://west-inc.com/careers/",
-   "ats": "auto"
+   "ats": "auto",
+   "manual": "Uses HR Smart, which does not allow automatic reading. Check its careers page by hand."
   },
   {
    "id": "icf",
@@ -451,7 +464,8 @@
    "hq": "Reston, VA",
    "about": "Large consulting firm with environmental planning, NEPA, and energy practices, and many remote roles.",
    "careers": "https://www.icf.com/careers",
-   "ats": "auto"
+   "ats": "auto",
+   "manual": "Uses a job search site that needs a browser to load. Check its careers page by hand."
   },
   {
    "id": "ccreee",
@@ -473,7 +487,8 @@
    "hq": "Bridgetown, Barbados",
    "about": "Regional development bank based in Barbados that funds infrastructure, environment, and climate resilience projects.",
    "careers": "https://www.caribank.org/work-with-us/careers",
-   "ats": "auto"
+   "ats": "auto",
+   "manual": "Uses SuccessFactors, which this check cannot read. Check its careers page by hand."
   },
   {
    "id": "sea-turtle-conservancy",
@@ -528,7 +543,8 @@
    "hq": "Arlington, VA",
    "about": "Global conservation group with country programs in Costa Rica and elsewhere in Latin America.",
    "careers": "https://www.conservation.org/about/careers",
-   "ats": "auto"
+   "ats": "auto",
+   "manual": "Uses Taleo, where jobs only show after a search. Check its job list by hand."
   },
   {
    "id": "everglades-foundation",

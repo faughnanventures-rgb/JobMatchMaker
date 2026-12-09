@@ -278,7 +278,12 @@ const brd = { id: 'board-acme', name: 'Acme', board: 'Himalayas' };
 const pm = (extra) => analyzeJob({ id: 'pm', title: 'Senior Project Manager', url: 'https://x/pm', location: 'Remote (Worldwide)', workplaceType: 'remote', anywhere: true, text: 'Lead projects.', ...extra }, brd, profile, now);
 assert.equal(pm({ salary: { min: 90000, max: 120000, interval: 'year' } }).job.field, 'other');
 assert.equal(pm({ salary: { min: 90000, max: 120000, interval: 'year' } }).job.roleType, 'Project management');
-assert.ok(pm({}).skip, 'other role with no pay is dropped');
+{
+  const np = pm({}).job;
+  assert.ok(np, 'other role with no pay listed is kept');
+  assert.equal(np.pay, null);
+  assert.ok(np.concerns.includes('Pay not listed.'), 'and it says so');
+}
 assert.ok(pm({ salary: { min: 50000, max: 70000, interval: 'year' } }).skip, 'other role under the floor is dropped');
 assert.ok(pm({ anywhere: false, location: 'Remote (United States)', salary: { min: 90000, max: 120000, interval: 'year' } }).skip, 'other role limited to the US is dropped');
 assert.equal(analyzeJob({ id: 'wb', title: 'Wildlife Biologist', url: 'https://x/wb', location: 'Remote', anywhere: true, text: 'wildlife surveys' }, brd, profile, now).job.field, 'environmental');
@@ -309,4 +314,61 @@ assert.equal(needsCredential('Research Analyst', "Master's degree in environment
 assert.equal(needsCredential('Research Analyst', "A master's degree is required."), false);
 assert.equal(needsCredential('MBA Associate, Strategy', ''), true);
 console.log('Other role checks passed.');
+
+// Caribbean and Central America: on site or hybrid roles count, for any kind of work.
+{
+  const cp = { ...profile, caribbeanPlaces: ['Caribbean', 'Jamaica', 'Trinidad', 'Dominica', 'Dominican Republic', 'Puerto Rico'] };
+  const site = (loc, extra = {}) => analyzeJob({ id: 'c-' + loc, title: 'Senior Project Manager', url: 'https://x/c', location: loc, workplaceType: 'hybrid', text: 'Lead projects.', ...extra }, brd, cp, now);
+  const ja = site('Kingston, Jamaica');
+  assert.ok(ja.job, 'a hybrid role in Jamaica is kept');
+  assert.equal(ja.job.remote.level, 'abroad');
+  assert.ok(ja.job.concerns.some((c) => /Central America or the Caribbean/.test(c)));
+  assert.ok(site('Jamaica, NY').skip, 'Jamaica, New York is not the island');
+  assert.ok(site('San Juan, PR').job, 'Puerto Rico counts');
+  assert.ok(site('Santo Domingo, Dominican Republic').job, 'Dominican Republic counts');
+  assert.ok(site('San José, Costa Rica').job, 'Central America counts for other roles too');
+  assert.ok(site('Houston, TX').skip, 'a hybrid role in Texas is still left out');
+  assert.ok(site('Port of Spain, Trinidad', { salary: { min: 40000, max: 60000, interval: 'year' } }).skip, 'listed pay still has to reach the main floor');
+  assert.ok(site('Port of Spain, Trinidad', { salary: { min: 85000, max: 95000, interval: 'year' } }).job);
+}
+
+// Job boards and hiring systems added for more sources
+{
+  const { rssItems, detect, linkJobs, jobLinkCount, saysNoOpenings } = await import('../crawler/adapters.js');
+  const xml = `<rss><channel><item><title>Acme Co: Program Manager</title><region>Anywhere in the World</region><type>Full-Time</type>
+    <description>&lt;p&gt;Lead &amp;amp; deliver.&lt;/p&gt;</description><pubDate>Tue, 08 Dec 2026 12:20:19 +0000</pubDate>
+    <guid>https://weworkremotely.com/remote-jobs/acme-program-manager</guid><link>https://weworkremotely.com/remote-jobs/acme-program-manager?utm_source=rss</link></item>
+    <item><title><![CDATA[Beta: Writer]]></title><link>https://example.com/b</link></item></channel></rss>`;
+  const items = rssItems(xml);
+  assert.equal(items.length, 2);
+  assert.equal(items[0].tag('title'), 'Acme Co: Program Manager');
+  assert.equal(items[0].tag('description'), '<p>Lead &amp; deliver.</p>');
+  assert.equal(items[1].tag('title'), 'Beta: Writer');
+  assert.deepEqual(detect('https://primergy.na.teamtailor.com/jobs'), { ats: 'teamtailor', host: 'primergy.na.teamtailor.com' });
+  assert.deepEqual(detect('<a href="https://treatyoak.teamtailor.com/jobs">'), { ats: 'teamtailor', host: 'treatyoak.teamtailor.com' });
+  assert.equal(detect('<script src="https://assets.teamtailor-cdn.com/x.js">'), null);
+  assert.deepEqual(detect('https://dudek.applytojob.com/apply'), { ats: 'jazzhr', token: 'dudek' });
+  const page = 'https://www.example.org/opportunities/careers';
+  const ev = linkJobs('<a href="/jobs/conservation-science-manager">View Listing</a><a href="/jobs/development-associate">View Listing</a>', page);
+  assert.deepEqual(ev.map((j) => j.title), ['Conservation Science Manager'], 'a title comes from the address when the link only says View Listing');
+  assert.equal(linkJobs('<a href="/careers/senior-environmental-permitting-manager/">Senior Environmental Permitting Manager</a>', page).length, 1, 'a careers address with a title slug counts');
+  assert.equal(jobLinkCount('<a href="/careers/senior-financial-analyst/">Senior Financial Analyst</a><a href="/careers/project-controls-lead/">Project Controls Lead</a><a href="/careers/">Careers</a>', page), 2);
+  assert.ok(saysNoOpenings('<p>There are no open positions at this time.</p>'));
+  assert.ok(saysNoOpenings('<h3>No current openings</h3>'));
+  assert.ok(saysNoOpenings('<p>We currently do not have any open positions.</p>'));
+  assert.ok(!saysNoOpenings('<p>Open positions</p><a href="/jobs/1">Biologist</a>'));
+}
+{
+  const { boardSources } = await import('../crawler/boards.js');
+  const names = boardSources({}).map((b) => b.name);
+  for (const n of ['We Work Remotely', 'Remotive', 'Climatebase', 'Devex', 'ReliefWeb']) assert.ok(names.includes(n), n);
+  assert.ok(boardSources({}).find((b) => b.name === 'Climatebase').off);
+  assert.ok(boardSources({ RELIEFWEB_APPNAME: 'x' }).find((b) => b.name === 'ReliefWeb').read);
+}
+// A company marked for a hand check is not read, and lands on the hand-check list.
+{
+  const hc = await runCheck({ companies: [{ id: 'hand', name: 'Hand', type: 'conservation', focus: 'conservation', region: 'US', manual: 'Uses Taleo.' }], profile, prev: null, cache: {}, fetchJobs: async () => { throw new Error('should not be read'); }, now });
+  assert.deepEqual(hc.health[0], { companyId: 'hand', ok: false, manual: true, error: 'Uses Taleo.' });
+}
+console.log('More sources checks passed.');
 

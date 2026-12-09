@@ -17,7 +17,7 @@ const readJson = async (rel, fallback) => {
 export async function pullJobs({ companies, profile, cache, prev, env, fetchJobs = fetchCompanyJobs, boards = boardSources(env), now = new Date() }) {
   // Read all company sites first, a few at a time, then let the usual check work from the answers.
   const answers = new Map();
-  const queue = companies.filter((c) => !c.skip);
+  const queue = companies.filter((c) => !c.skip && !c.manual);
   await Promise.all(Array.from({ length: Math.min(AT_ONCE, queue.length) }, async () => {
     for (let c = queue.shift(); c; c = queue.shift()) {
       try { answers.set(c.id, { ok: await fetchJobs(c, cache) }); } catch (err) { answers.set(c.id, { err }); }

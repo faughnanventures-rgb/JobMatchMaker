@@ -88,11 +88,13 @@ export function classifyRemote({ location, workplaceType, text }, profile, compa
   const wt = String(workplaceType || '').toLowerCase();
   const locRemote = /remote|work from home|home[- ]based|virtual|telecommut/i.test(loc) || wt === 'remote';
   if (!locRemote) {
-    // Field and site work is welcome in two places: Central America and South Florida.
+    // Field and site work is welcome in South Florida, Barbados, the wider Caribbean, and Central America.
     const hit = (list) => (list || []).find((x) => new RegExp(`(^|[^a-z])${x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z]|$)`, 'i').test(loc));
     if (hit(profile.barbadosPlaces)) return { ok: true, level: 'barbados', note: `Based in ${loc.trim()}. Not a remote role.` };
     const abroad = !/,\s*[A-Z]{2}\b/.test(loc) && hit(profile.fieldRegions); // skips Panama City, FL
-    if (abroad) return { ok: true, level: 'abroad', note: `Based in ${loc.trim()}. Not a remote role.` };
+    // The wider Caribbean. A US state after a comma (Jamaica, NY) is not the island, but Puerto Rico (PR) is.
+    const islands = (profile.caribbeanPlaces || []).length && (/,\s*PR\b/.test(loc) || (!/,\s*[A-Z]{2}\b/.test(loc) && hit(profile.caribbeanPlaces)));
+    if (abroad || islands) return { ok: true, level: 'abroad', note: `Based in ${loc.trim()}. Not a remote role.` };
     if (hit(profile.localPlaces)) return { ok: true, level: 'local', note: `On site or hybrid in South Florida (${loc.trim()}).` };
   }
   if (/hybrid|on-?site/.test(wt)) return { ok: false, why: 'hybrid or on-site' };
@@ -317,7 +319,7 @@ export function findConcerns({ title, text, pay, employment, posted, remote }, c
   if (remote.level === 'preferred') out.push('Remote, but a location is listed or preferred.');
   if (remote.level === 'barbados') out.push('Based in Barbados or the Caribbean, not remote. Check work permit rules.');
   if (remote.level === 'local') out.push('On site or hybrid in South Florida, not remote.');
-  if (remote.level === 'abroad') out.push('Based in Central America. Check pay, work authorization, and whether it is a local-hire role.');
+  if (remote.level === 'abroad') out.push('Based in Central America or the Caribbean, not remote. Check pay, work permit rules, and whether it is a local-hire role.');
   const travel = [...String(text || '').matchAll(/(\d{1,2})\s*%[^.\n]{0,40}travel|travel[^.\n]{0,60}?(\d{1,2})\s*%/gi)]
     .map((m) => Number(m[1] || m[2])).sort((a, b) => b - a)[0];
   if (travel && travel > profile.maxTravelPercent) out.push(`Travel up to ${travel}%, more than a few trips a year.`);
@@ -365,13 +367,14 @@ export function analyzeJob(raw, company, profile, now = new Date()) {
   // A listed range has to reach the floor. One that tops out below it is dropped. Postings with no pay listed are kept.
   if (pay && pay.unit === 'year' && pay.max < payFloor(remote, profile)) return { skip: 'listed pay never reaches the floor' };
   if (pay && pay.unit === 'hour' && pay.max < profile.contractMinHourly * 0.6) return { skip: 'listed pay never reaches the floor' };
-  // Other roles need pay listed, and it has to reach the main floor for a year's work.
-  if (role && (!pay || yearlyTop(pay) < profile.minBase)) return { skip: 'other role without listed pay at the floor' };
+  // Other roles: listed pay has to reach the main floor for a year's work. No pay listed is kept and tagged.
+  if (role && pay && yearlyTop(pay) < profile.minBase) return { skip: 'other role whose listed pay is under the floor' };
   const posted = raw.posted && !isNaN(new Date(raw.posted)) ? new Date(raw.posted).toISOString().slice(0, 10) : null;
   const due = raw.closes && !isNaN(new Date(raw.closes)) ? { closes: new Date(raw.closes).toISOString().slice(0, 10), closesNote: null } : parseDeadline(text, now);
   if (due.closes && new Date(due.closes) < new Date(now.getTime() - 864e5)) return { skip: 'application deadline has passed' };
   const abroad = workAbroad({ location: raw.location, text, anywhere: raw.anywhere }, remote);
-  if (role && abroad.abroad !== 'anywhere') return { skip: 'other role that cannot be done from Barbados' };
+  // Other roles have to be doable from Barbados, or be on site or hybrid in the Caribbean or Central America.
+  if (role && abroad.abroad !== 'anywhere' && !['barbados', 'abroad'].includes(remote.level)) return { skip: 'other role that cannot be done from Barbados or the region' };
   const concerns = findConcerns({ title: raw.title, text, pay, employment, posted, remote: abroad.abroad === 'anywhere' ? { ...remote, level: 'full' } : remote }, company, profile, now);
   // Spanish, Latin America, and the Caribbean count in his favor.
   const spanish = (profile.languages || []).some((l) => /spanish/i.test(l)) && (SPANISH.test(`${raw.title} ${raw.location || ''} ${text}`) || SPANISH_POSTING.test(`${raw.title} ${text.slice(0, 3000)}`));

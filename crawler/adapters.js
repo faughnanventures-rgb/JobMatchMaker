@@ -313,14 +313,84 @@ async function icims({ host }) {
   return out;
 }
 
+// Reads the items of an RSS feed. Small on purpose: tag text only, CDATA or escaped.
+export function rssItems(xml) {
+  const tag = (block, name) => {
+    const m = block.match(new RegExp(`<${name}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${name}>`, 'i'));
+    if (!m) return '';
+    const raw = m[1].trim();
+    const cdata = raw.match(/^<!\[CDATA\[([\s\S]*?)\]\]>$/);
+    return cdata ? cdata[1] : decodeEntities(raw);
+  };
+  return [...String(xml || '').matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)].map((m) => ({ block: m[1], tag: (n) => tag(m[1], n) }));
+}
+
+// ---------- Teamtailor (public RSS feed of open jobs) ----------
+async function teamtailor({ host }) {
+  if (!/^[a-z0-9-]+(\.(na|eu))?\.teamtailor\.com$/i.test(String(host || ''))) throw new Error('Bad Teamtailor address in company settings');
+  const xml = await get(`https://${host}/jobs.rss`, { sameHost: true });
+  return rssItems(xml).map((it) => {
+    const places = [...it.block.matchAll(/<tt:location>([\s\S]*?)<\/tt:location>/gi)].map((m) => {
+      const city = m[1].match(/<tt:city>([^<]*)<\/tt:city>/i)?.[1] || '', country = m[1].match(/<tt:country>([^<]*)<\/tt:country>/i)?.[1] || '';
+      return [city, country].filter(Boolean).map(decodeEntities).join(', ');
+    }).filter(Boolean);
+    const status = it.tag('remoteStatus').toLowerCase();
+    const link = it.tag('link');
+    return {
+      id: it.tag('guid') || link, title: it.tag('title'), url: link, location: [...new Set(places)].join('; '),
+      workplaceType: status === 'fully' ? 'remote' : status === 'hybrid' ? 'hybrid' : status === 'none' ? 'onsite' : '',
+      posted: it.tag('pubDate') && !isNaN(new Date(it.tag('pubDate'))) ? new Date(it.tag('pubDate')).toISOString() : null, html: it.tag('description'),
+    };
+  });
+}
+
+// ---------- JazzHR (applytojob.com pages) ----------
+const NO_OPENINGS = /no (current |open )?(openings|positions|vacancies|job openings|opportunities)( (at this time|available|right now|currently))?|(do not|don't) (currently )?have any (open|current) (positions|openings|roles|vacancies)|not (currently )?hiring|there are (currently )?no (open|current|available) (positions|roles|openings|jobs)/i;
+export const saysNoOpenings = (html) => NO_OPENINGS.test(htmlToText(String(html || '').slice(0, 400000)));
+async function jazzhr({ token }) {
+  const base = `https://${need(token, 'board name')}.applytojob.com`;
+  const page = await get(`${base}/apply`, { sameHost: true });
+  const out = [], seen = new Set();
+  for (const m of page.matchAll(/<a\b[^>]*?href=["']((?:https:\/\/[a-z0-9-]+\.applytojob\.com)?\/apply\/([A-Za-z0-9]{6,})\/[^"'#?]*)["'][^>]*>([\s\S]{0,200}?)<\/a>/gi)) {
+    const title = decodeEntities(m[3].replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
+    if (seen.has(m[2]) || title.length < 4 || !TITLE_HINT.test(title)) { seen.add(m[2]); continue; }
+    seen.add(m[2]);
+    if (out.length >= 30) break;
+    const url = new URL(m[1], base).href;
+    let html = '';
+    try { html = await get(url, { sameHost: true }); } catch { continue; }
+    out.push({ id: m[2], title, url, location: '', html });
+  }
+  return out;
+}
+
 // ---------- Last resort: read job links straight off the careers page ----------
-const JOBISH = /\/jobs?\/|\/careers?\/.*\d|\/positions?\/|\/openings?\/|\/vacanc|\/requisition|\/posting|\/opportunit|gh_jid=|job_?id=|\/apply\//i;
+const JOBISH = /\/jobs?\/|\/careers?\/.*\d|\/careers?\/[a-z0-9]+(?:-[a-z0-9]+){2,}\/?$|viewrequisition|\/positions?\/|\/openings?\/|\/vacanc|\/requisition|\/posting|\/opportunit|gh_jid=|job_?id=|\/apply\//i;
+const slugTitle = (path) => {
+  const last = String(path || '').split('/').filter(Boolean).pop() || '';
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+){1,}$/i.test(last) || /^\d+$/.test(last.replace(/-/g, ''))) return '';
+  return last.split('-').filter((w) => !/^\d+$/.test(w)).map((w) => w[0].toUpperCase() + w.slice(1)).join(' ');
+};
+// How many links on the page look like single job postings, whatever their title.
+export function jobLinkCount(html, pageUrl) {
+  const base = new URL(pageUrl), seen = new Set();
+  for (const m of String(html || '').matchAll(/<a\b[^>]*?href=["']([^"'#]+)["']/gi)) {
+    let u; try { u = new URL(m[1], base); } catch { continue; }
+    if (u.href === base.href || !JOBISH.test(u.pathname + u.search)) continue;
+    if (/\/(jobs?|careers?)\/?$/i.test(u.pathname)) continue;
+    seen.add(u.href);
+  }
+  return seen.size;
+}
 export function linkJobs(html, pageUrl) {
   const base = new URL(pageUrl), seen = new Set(), out = [];
   for (const m of html.matchAll(/<a\b[^>]*?href=["']([^"'#]+)["'][^>]*>([\s\S]{0,300}?)<\/a>/gi)) {
     let u; try { u = safeTarget(new URL(m[1], base).href); } catch { continue; }
-    const title = decodeEntities(m[2].replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
-    if (title.length < 8 || title.length > 110 || !TITLE_HINT.test(title) || !JOBISH.test(u.pathname + u.search)) continue;
+    let title = decodeEntities(m[2].replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
+    if (!JOBISH.test(u.pathname + u.search)) continue;
+    // "View listing" or "Learn more" links: take the title from the address instead.
+    if (/^(view|see|read|learn|more|details|apply)\b[\w\s]{0,20}$/i.test(title) || !title) title = slugTitle(u.pathname) || title;
+    if (title.length < 8 || title.length > 110 || !TITLE_HINT.test(title)) continue;
     if (/^(view|see|browse|search|all|our|explore|learn|read|apply|join|meet)\b/i.test(title) || /(careers?|jobs|opportunities|openings|positions)$/i.test(title)) continue;
     if (seen.has(u.href)) continue;
     seen.add(u.href); out.push({ title, url: u.href });
@@ -369,6 +439,8 @@ export function detect(text) {
   if ((m = text.match(/recruiting\.paylocity\.com\/recruiting\/jobs\/(?:All|List)\/([0-9a-f-]{36})/i))) return { ats: 'paylocity', token: m[1] };
   if ((m = text.match(/(recruiting2?\.ultipro\.com)\/([A-Za-z0-9]+)\/JobBoard\/([0-9a-f-]{36})/i))) return { ats: 'ukg', host: m[1].toLowerCase(), tenant: m[2], board: m[3] };
   if ((m = text.match(/workforcenow\.adp\.com\/[^"'\s<>]*?[?&]cid=([0-9a-f-]{36})[^"'\s<>]*?[?&](?:amp;)?ccId=([\w-]+)/i))) return { ats: 'adp', cid: m[1], ccId: m[2] };
+  if ((m = text.match(/\b([a-z0-9-]+(?:\.(?:na|eu))?)\.teamtailor\.com/i)) && !/^(www|app|api|career|careers|assets|scripts|support|docs)(\.|$)/i.test(m[1])) return { ats: 'teamtailor', host: `${m[1].toLowerCase()}.teamtailor.com` };
+  if ((m = text.match(/\b([a-z0-9-]+)\.applytojob\.com/i)) && !['www', 'app', 'api'].includes(m[1].toLowerCase())) return { ats: 'jazzhr', token: m[1].toLowerCase() };
   if ((m = text.match(/([a-z0-9-]+)\.icims\.com/i)) && !['www', 'social', 'api', 'login'].includes(m[1].toLowerCase())) return { ats: 'icims', host: `${m[1].toLowerCase()}.icims.com` };
   return null;
 }
@@ -376,8 +448,8 @@ export function detect(text) {
 // Hiring systems we can recognise but not read yet. Naming them makes the fix list useful.
 const UNSUPPORTED = [
   ['UKG', /ultipro\.com|\.ukg\.(com|net)/i], ['ADP', /workforcenow\.adp\.com|myjobs\.adp\.com/i],
-  ['Jobvite', /jobvite\.com/i], ['JazzHR', /applytojob\.com/i], ['Paycom', /paycomonline/i], ['Dayforce', /dayforcehcm\.com/i],
-  ['Taleo', /taleo\.net/i], ['SuccessFactors', /successfactors/i], ['USAJOBS', /usajobs\.gov/i], ['Teamtailor', /teamtailor\.com/i],
+  ['Jobvite', /jobvite\.com/i], ['Paycom', /paycomonline/i], ['Dayforce', /dayforcehcm\.com/i],
+  ['Taleo', /taleo\.net/i], ['SuccessFactors', /successfactors/i], ['USAJOBS', /usajobs\.gov/i], ['Teamtailor', /teamtailor\.com/i], ['Phenom', /phenompeople\.com|cdn\.phenompeople/i], ['HR Smart', /hrsmart\.com/i],
   ['Pinpoint', /pinpointhq\.com/i], ['Oracle', /oraclecloud\.com/i], ['Paycor', /paycor\.com/i], ['Trinet or Zenefits', /hire\.trinet\.com|zenefits\.com/i],
 ];
 export const unsupported = (text) => UNSUPPORTED.find(([, re]) => re.test(text))?.[0] || null;
@@ -414,7 +486,7 @@ async function guessGreenhouse(company) {
   return null;
 }
 
-const ADAPTERS = { greenhouse, lever, ashby, workday, breezy, bamboohr, workable, smartrecruiters, recruitee, rippling, paylocity, icims, ukg, adp };
+const ADAPTERS = { greenhouse, lever, ashby, workday, breezy, bamboohr, workable, smartrecruiters, recruitee, rippling, paylocity, icims, ukg, adp, teamtailor, jazzhr };
 
 // Returns { method, jobs }. Throws with a plain-language reason when a site can't be read.
 export async function fetchCompanyJobs(company, cache = {}) {
@@ -469,6 +541,9 @@ export async function fetchCompanyJobs(company, cache = {}) {
     }
     if (out.length) return { method: 'job links on the page', jobs: out };
   }
+  // The page lists jobs, just none in his field, or says plainly there are no openings. Both are a good read.
+  if (page && jobLinkCount(page, careers) >= 2) return { method: 'job links on the page', jobs: [] };
+  if (page && saysNoOpenings(page)) return { method: 'careers page says no openings', jobs: [] };
   const named = unsupported(page);
   if (!named) {
     const g = await guessGreenhouse(company);

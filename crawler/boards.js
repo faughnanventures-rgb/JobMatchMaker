@@ -1,7 +1,7 @@
 // Job boards. These are a second source, kept separate from the company sites and clearly
 // marked on the dashboard. Each board returns: { name, jobs: [{ company, id, title, url, ... }] }.
 // Only boards with a public feed meant for this kind of use are read. Two of them need a free key.
-import { get } from './adapters.js';
+import { get, rssItems } from './adapters.js';
 
 const US_OK = /usa|united states|u\.s\.|north america|americas|worldwide|anywhere|global|latam|latin america|caribbean|barbados|^$/i;
 const enc = encodeURIComponent;
@@ -114,6 +114,42 @@ async function reliefweb(profile, env) {
   });
 }
 
+// We Work Remotely: public RSS feeds, one for every listing and one for each kind of work.
+// Its terms ask that listings credit the site and link back, which the dashboard does.
+// Titles come as "Company: Job title".
+const WWR_FEEDS = ['remote-jobs', 'remote-management-and-finance-jobs', 'remote-sales-and-marketing-jobs', 'remote-customer-support-jobs', 'remote-product-jobs', 'all-other-remote-jobs'];
+async function weWorkRemotely(profile, env, pause = async () => {}) {
+  const jobs = [];
+  const seen = new Set();
+  let read = 0, lastErr = null;
+  for (const feed of WWR_FEEDS) {
+    let xml;
+    try { xml = await get(feed === 'remote-jobs' ? 'https://weworkremotely.com/remote-jobs.rss' : `https://weworkremotely.com/categories/${feed}.rss`, { sameHost: true }); read++; }
+    catch (err) { lastErr = err; continue; }
+    for (const it of rssItems(xml)) {
+      const link = it.tag('link') || it.tag('guid');
+      const id = (it.tag('guid') || link).split('/').filter(Boolean).pop()?.split('?')[0];
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
+      const region = it.tag('region');
+      if (!US_OK.test(region)) continue;
+      const full = it.tag('title');
+      const cut = full.indexOf(': ');
+      jobs.push({
+        company: cut > 0 ? full.slice(0, cut) : 'Company not named', id: `wwr-${id}`, title: cut > 0 ? full.slice(cut + 2) : full,
+        url: link.replace(/\?utm_[^#]*$/, ''), workplaceType: 'remote', location: `Remote${region ? ' (' + region + ')' : ''}`,
+        anywhere: /anywhere in the world|worldwide/i.test(region) ? true : null,
+        commitment: it.tag('type'), posted: it.tag('pubDate') ? new Date(it.tag('pubDate')).toISOString() : null,
+        closes: it.tag('expires_at') && !isNaN(new Date(it.tag('expires_at'))) ? new Date(it.tag('expires_at')).toISOString() : null,
+        html: it.tag('description'),
+      });
+    }
+    await pause();
+  }
+  if (!read && lastErr) throw lastErr;
+  return jobs;
+}
+
 // Needs ADZUNA_APP_ID and ADZUNA_APP_KEY (free at developer.adzuna.com).
 async function adzuna(profile, env) {
   const jobs = [];
@@ -159,9 +195,13 @@ export function boardSources(env = {}) {
     { name: 'Himalayas', read: himalayas },
     env.RELIEFWEB_APPNAME ? { name: 'ReliefWeb', read: reliefweb } : { name: 'ReliefWeb', off: 'Not set up. Needs a free ReliefWeb app name. It adds international consulting gigs, many in Latin America.' },
     { name: 'Remotive', read: remotive },
+    { name: 'We Work Remotely', read: weWorkRemotely },
     { name: 'Jobicy', read: jobicy },
     { name: 'Working Nomads', read: workingNomads },
     env.ADZUNA_APP_ID && env.ADZUNA_APP_KEY ? { name: 'Adzuna', read: adzuna } : { name: 'Adzuna', off: 'Not set up. Needs a free Adzuna key.' },
     env.USAJOBS_KEY && env.USAJOBS_EMAIL ? { name: 'USAJOBS', read: usajobs } : { name: 'USAJOBS', off: 'Not set up. Needs a free USAJOBS key.' },
+    // These two have no public feed, and their terms or robots rules don't allow reading them automatically.
+    { name: 'Climatebase', off: 'Has no public feed, so it cannot be read automatically. Search it yourself at climatebase.org.' },
+    { name: 'Devex', off: 'Has no public feed, and its site does not allow automatic reading. Search it yourself at devex.com/jobs.' },
   ];
 }
