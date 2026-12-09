@@ -15,7 +15,7 @@ See `SECURITY.md` for the security review and `QA-REPORT.md` for what was tested
 3. **Open the site.** You should see six starter rows and a yellow notice saying they come from a manual test. That confirms the dashboard works.
 4. **Run the first live check.** In GitHub, open the Actions tab, choose "Check job sites", and press "Run workflow". It takes a few minutes. When it finishes it commits a new job list and Vercel redeploys by itself.
 5. **Fix the links that failed.** Open the dashboard, go to Companies, and read the Site check section. It has a box listing every site that failed and why, with a button to copy the list. See "After the first run" below. Expect this the first time.
-6. **Turn on tailored drafts (optional).** See below.
+6. **Resume versions.** In Documents, add a Google Drive link for each resume and cover letter version, then pick the one used on each application.
 7. **Hand it over.** Send the link. On first open, each device offers to add the site to the home screen or dock.
 
 After that it runs by itself once a day, from 11 in the morning, Eastern time. GitHub often starts scheduled jobs late, sometimes by hours, so the workflow tries several times through the day and skips itself once that day's check is done.
@@ -63,6 +63,8 @@ Job boards are a second source. Their listings are marked "From a job board" wit
 Job board listings are kept or dropped on three things only: the job title, the location, and the pay. No company is filtered out. A company whose name suggests oil, gas, coal, or mining gets a caution note. The search words are `boardSearches` and `boardWords` in `data/profile.json`.
 
 ## Turn on tailored drafts (optional, Vercel only)
+
+The button is hidden for now, since Tom writes his own versions. The function in `api/tailor.js` is still there if it is wanted later.
 
 The "Draft tailored versions" button sends the base resume, base cover letter, and job description to Claude and returns a first draft.
 

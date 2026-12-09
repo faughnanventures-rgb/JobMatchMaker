@@ -97,27 +97,23 @@
     </section>
 
     <section id="docsView" aria-labelledby="docH" hidden>
-      <h2 id="docH">Base resume and cover letter</h2>
-      <p class="lede">Paste the plain text of your standard resume and cover letter. The Draft tailored versions button on each job starts from these. They are saved in this browser only.</p>
-      <div class="base">
-        <div><label for="baseResume">Base resume</label><textarea id="baseResume" maxlength="30000"></textarea></div>
-        <div><label for="baseCover">Base cover letter</label><textarea id="baseCover" maxlength="30000"></textarea></div>
-      </div>
-      <h2>Saved versions</h2>
-      <p class="lede">Add each resume and cover letter version you send, then pick the one you used on each job. Files stay in this browser on this device. They are not uploaded to the site.</p>
+      <h2 id="docH">Resume and cover letter versions</h2>
+      <p class="lede">Add each resume and cover letter version you send, then pick the one you used on each job. The easiest way is a link to the file in your Google Drive, so it opens from any device. You can also add a file from this device instead. Nothing is uploaded to the site.</p>
       <div class="req">
         <label>Type <select id="docKind"><option value="resume">Resume</option><option value="cover">Cover letter</option></select></label>
         <label class="grow">Version name <input id="docLabel" autocomplete="off" maxlength="120" aria-describedby="docHint"></label>
-        <button type="button" class="btn" data-action="pickDoc">Choose a file to add</button>
+        <label class="grow">Google Drive link <input id="docLink" type="url" inputmode="url" autocomplete="off" maxlength="500" placeholder="https://docs.google.com/..." aria-describedby="docHint"></label>
+        <button type="button" class="btn" data-action="addLink">Add link</button>
+        <button type="button" class="btn quiet" data-action="pickDoc">Or add a file</button>
         <input type="file" id="docFile" accept=".pdf,.doc,.docx,.txt,.md,.rtf" hidden>
       </div>
-      <p class="sub" id="docHint">Give the version a name first, for example Permitting focus. Files up to 10 MB.</p>
+      <p class="sub" id="docHint">Give the version a name first, for example Permitting focus. In Google Drive, use Share, then Copy link. Files up to 10 MB.</p>
       <div class="sheet" id="docRows"></div>
     </section>
   </main>
 
   <footer>
-    <p>Your stars, statuses, and notes are saved in this browser only. Save a backup to move them to another device. The backup file includes your base resume text, so keep it somewhere private.</p>
+    <p>Your stars, statuses, and notes are saved in this browser only. Save a backup to move them to another device. The backup file includes your notes, so keep it somewhere private.</p>
     <button type="button" class="btn" data-action="export">Save a backup</button>
     <button type="button" class="btn quiet" data-action="import">Load a backup</button>
     <button type="button" class="btn quiet" data-action="install">Add to home screen</button>

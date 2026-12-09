@@ -85,6 +85,11 @@
     return { all: () => tx('readonly', (o) => o.getAll()), put: (d) => tx('readwrite', (o) => o.put(d)), del: (id) => tx('readwrite', (o) => o.delete(id)) };
   })();
   const addDoc = async (d) => { docs.push(d); try { await idb.put(d); } catch { say('This browser would not save the file. It will be gone when you close the page.'); } };
+  const goodLink = (u) => { try { const x = new URL(String(u || '').trim()); return x.protocol === 'https:' && !x.username && !x.password ? x.href : ''; } catch { return ''; } };
+  const docLinks = (m) => {
+    const out = [['resumeId', 'resume'], ['coverId', 'cover letter']].map(([k, w]) => { const d = docs.find((x) => x.id === m[k]); return d && goodLink(d.link) ? `<a href="${esc(goodLink(d.link))}" target="_blank" rel="noopener noreferrer">Open ${w}: ${esc(d.label)}<span class="sr"> (opens in a new tab)</span></a>` : ''; }).filter(Boolean);
+    return out.length ? `<p class="doclinks">${out.join(' ')}</p>` : '';
+  };
   const docOptions = (kind, sel) => '<option value="">Not set</option>' + docs.filter((d) => d.kind === kind).map((d) => `<option value="${esc(d.id)}" ${d.id === sel ? 'selected' : ''}>${esc(d.label)}</option>`).join('');
 
   const mark = (id) => marks.jobs[id] || {};
@@ -189,11 +194,11 @@
       <div class="c-actions">
         <select data-action="status" aria-label="Status for ${esc(j.title)} at ${esc(c.name)}">${opts}</select>
         ${s === 'hidden' ? `<button type="button" class="btn quiet" data-action="unhide">Show again<span class="sr">: ${esc(j.title)}</span></button>` : `<button type="button" class="btn quiet" data-action="hide">Hide<span class="sr">: ${esc(j.title)}</span></button>`}
-        ${j.closed ? '' : `<button type="button" class="btn quiet" data-action="tailor" aria-haspopup="dialog">Draft tailored versions<span class="sr"> for ${esc(j.title)}</span></button>`}
         <details ${APPLIED.has(s) || m.notes ? 'open' : ''}><summary>Track this application${m.date ? ', applied ' + esc(fmtDate(noon(m.date))) : ''}<span class="sr">: ${esc(j.title)}</span></summary>
           <label>Applied on <input type="date" data-action="date" value="${esc(m.date || '')}"></label>
           <label>Resume used <select data-action="resumeId">${docOptions('resume', m.resumeId)}</select></label>
           <label>Cover letter used <select data-action="coverId">${docOptions('cover', m.coverId)}</select></label>
+          ${docLinks(m)}
           <label>Notes <textarea data-action="notes" maxlength="5000">${esc(m.notes || '')}</textarea></label>
           ${m.log?.length ? '<ul class="log" aria-label="Status history">' + m.log.map((x) => `<li>${esc(fmtDate(noon(x.d)))}: ${esc(STATUS_NAME[x.s] || 'To review')}</li>`).join('') + '</ul>' : ''}
         </details>
@@ -279,17 +284,15 @@
   }
 
   function renderDocs() {
-    if (document.activeElement !== $('baseResume')) $('baseResume').value = marks.base.resume || '';
-    if (document.activeElement !== $('baseCover')) $('baseCover').value = marks.base.cover || '';
     const used = {};
     for (const m of Object.values(marks.jobs)) for (const k of [m.resumeId, m.coverId]) if (k) used[k] = (used[k] || 0) + 1;
     $('docRows').innerHTML = docs.length ? [...docs].sort((a, b) => String(b.addedAt).localeCompare(String(a.addedAt))).map((d) => `<div class="doc-row">
-        <div><strong>${esc(d.label)}</strong><span class="sub">${esc(d.fileName || 'Text draft')}</span></div>
+        <div><strong>${esc(d.label)}</strong><span class="sub">${goodLink(d.link) ? 'Google Drive link' : esc(d.fileName || 'Text draft')}</span></div>
         <div>${d.kind === 'cover' ? 'Cover letter' : 'Resume'}</div>
         <div class="sub">Added ${esc(fmtDate(d.addedAt))}</div>
         <div>Used for ${num(used[d.id])} ${used[d.id] === 1 ? 'job' : 'jobs'}</div>
-        <div><button type="button" class="btn quiet" data-action="getDoc" data-doc="${esc(d.id)}">Download<span class="sr"> ${esc(d.label)}</span></button> <button type="button" class="btn quiet" data-action="delDoc" data-doc="${esc(d.id)}">Delete<span class="sr"> ${esc(d.label)}</span></button></div>
-      </div>`).join('') : '<p class="empty">No versions saved yet. Add the resume and cover letter files you send out.</p>';
+        <div>${goodLink(d.link) ? `<a class="btn quiet" href="${esc(goodLink(d.link))}" target="_blank" rel="noopener noreferrer">Open<span class="sr"> ${esc(d.label)} (opens in a new tab)</span></a>` : `<button type="button" class="btn quiet" data-action="getDoc" data-doc="${esc(d.id)}">Download<span class="sr"> ${esc(d.label)}</span></button>`} <button type="button" class="btn quiet" data-action="delDoc" data-doc="${esc(d.id)}">Delete<span class="sr"> ${esc(d.label)}</span></button></div>
+      </div>`).join('') : '<p class="empty">No versions saved yet. Add a Google Drive link for each resume and cover letter you send out.</p>';
   }
 
   function openDialog(id, from) { if (from) opener = from; const d = $(id); if (!d.open) d.showModal(); }
@@ -475,7 +478,7 @@
     const a = el.dataset.action, id = el.closest('.row')?.dataset.id, cid = el.dataset.co, docId = el.dataset.doc;
     const job = id ? data.jobs.find((x) => x.id === id) : null;
     const cname = cid ? (co.get(cid)?.name || 'this company') : '';
-    if (a === 'view') { view = el.dataset.view; if (el.dataset.close) { opener = null; $(el.dataset.close).close(); } redraw(el.dataset.close ? null : el); if (el.dataset.close) $(view === 'docs' ? 'baseResume' : 'main').focus(); }
+    if (a === 'view') { view = el.dataset.view; if (el.dataset.close) { opener = null; $(el.dataset.close).close(); } redraw(el.dataset.close ? null : el); if (el.dataset.close) $(view === 'docs' ? 'docLabel' : 'main').focus(); }
     else if (a === 'tab') { tab = el.dataset.tab; redraw(el); say(`${shownCount} ${shownCount === 1 ? 'job' : 'jobs'} shown.`); }
     else if (a === 'star' || a === 'block') {
       if (!goodKey(cid)) return;
@@ -540,6 +543,13 @@
       const box = $('badList');
       (navigator.clipboard?.writeText(box.value) || Promise.reject()).then(() => say('List copied.'), () => { box.focus(); box.select(); say('Copy is not available here. The list is selected so you can copy it.'); });
     }
+    else if (a === 'addLink') {
+      const label = $('docLabel').value.trim().slice(0, 120), link = goodLink($('docLink').value);
+      if (!label) { $('docLabel').focus(); say('Give the version a name first.'); return; }
+      if (!link) { $('docLink').focus(); $('docHint').textContent = 'Paste a full link that starts with https, for example from Share, then Copy link in Google Drive.'; say('That link did not work. Paste a full link that starts with https.'); return; }
+      addDoc({ id: 'd' + Date.now(), kind: $('docKind').value === 'cover' ? 'cover' : 'resume', label, link, addedAt: new Date().toISOString() })
+        .then(() => { $('docLabel').value = ''; $('docLink').value = ''; renderDocs(); $('docLabel').focus(); say(`Added ${label}.`); });
+    }
     else if (a === 'pickDoc') { if (!$('docLabel').value.trim()) { $('docLabel').focus(); say('Give the version a name first.'); return; } $('docFile').click(); }
     else if (a === 'delDoc') {
       const d = docs.find((x) => x.id === docId);
@@ -576,7 +586,11 @@
       say(`${title}: status set to ${STATUS_NAME[el.value]}.`);
     } else if (a === 'date') { if (el.value === '' || DATE.test(el.value)) setMark(id, { date: el.value }); }
     else if (a === 'notes') setMark(id, { notes: el.value.slice(0, 5000) });
-    else if (a === 'resumeId' || a === 'coverId') setMark(id, { [a]: el.value.slice(0, 60) });
+    else if (a === 'resumeId' || a === 'coverId') {
+      setMark(id, { [a]: el.value.slice(0, 60) });
+      const box = el.closest('details'); box?.querySelector('.doclinks')?.remove();
+      const html = docLinks(mark(id)); if (box && html) box.querySelector('[data-action="coverId"]').closest('label').insertAdjacentHTML('afterend', html);
+    }
     else if (el.id === 'baseResume' || el.id === 'baseCover') { marks.base = { resume: $('baseResume').value.slice(0, 30000), cover: $('baseCover').value.slice(0, 30000) }; save(); say('Saved.'); }
     else if (el.id === 'docFile' && el.files[0]) {
       const f = el.files[0];

@@ -133,6 +133,7 @@ h2 { font: 600 1.7rem/1.1 var(--head); margin: 34px 0 8px; }
 .reqlist li { margin-bottom: 6px; overflow-wrap: anywhere; }
 .lede { color: var(--ink-soft); max-width: 68ch; margin: 0 0 8px; }
 .doc-row { display: grid; grid-template-columns: minmax(160px, 1.5fr) 110px minmax(120px, 1fr) 150px auto; gap: 4px 16px; padding: 10px 10px 10px 16px; border-bottom: 1px solid var(--rule); align-items: center; font-size: 0.92rem; overflow-wrap: anywhere; }
+.doclinks { margin: 6px 0 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 0.92rem; }
 .base { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .base textarea, .tailor textarea { width: 100%; min-height: 220px; }
 .base label, .tailor label, .tailor h3 { display: block; font: 500 1.08rem/1.3 var(--head); color: var(--ink-soft); margin: 0 0 4px; }
