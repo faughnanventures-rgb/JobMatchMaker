@@ -7,11 +7,14 @@ const US_OK = /usa|united states|u\.s\.|north america|americas|worldwide|anywher
 const enc = encodeURIComponent;
 // Single words find more on the small boards than whole phrases do.
 const words = (profile) => profile.boardWords || ['environmental', 'wildlife', 'conservation', 'ecology', 'sustainability', 'permitting', 'biologist', 'gis'];
+// Searches for other kinds of remote work. Those results are kept only when they can be done from
+// Barbados and pay at least the main floor (see otherRole in analyze.js).
+const otherWords = (profile) => profile.otherSearches || [];
 const gigWords = (profile) => profile.gigWords || ['environmental consultant', 'biodiversity', 'wildlife', 'conservation', 'environmental and social', 'habitat'];
 
 async function remotive(profile) {
   const jobs = [];
-  for (const q of words(profile)) {
+  for (const q of [...new Set([...words(profile), ...otherWords(profile)])]) {
     const data = await get(`https://remotive.com/api/remote-jobs?search=${enc(q)}&limit=60`, { json: true, sameHost: true });
     for (const j of data.jobs || []) {
       if (!US_OK.test(j.candidate_required_location || '')) continue;
@@ -58,7 +61,7 @@ const when = (v) => { if (v == null || v === '') return null; const n = Number(v
 async function himalayas(profile, env, pause = async () => {}) {
   const jobs = [];
   const seen = new Set();
-  for (const q of [...new Set([...words(profile), ...gigWords(profile)])]) {
+  for (const q of [...new Set([...words(profile), ...gigWords(profile), ...otherWords(profile)])]) {
     const data = await get(`https://himalayas.app/jobs/api/search?q=${enc(q)}&sort=recent&page=1`, { json: true, sameHost: true });
     for (const j of data.jobs || []) {
       if (!j || seen.has(j.guid)) continue;

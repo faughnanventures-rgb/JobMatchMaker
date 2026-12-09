@@ -1,6 +1,6 @@
 // Quick checks for the matching rules. Run with: npm test
 import assert from 'node:assert/strict';
-import { analyzeJob, parseSalary, classifyRemote, relevance, htmlToText, parseDeadline, workAbroad, isGig } from '../crawler/analyze.js';
+import { analyzeJob, otherRole, parseSalary, classifyRemote, relevance, htmlToText, parseDeadline, workAbroad, isGig } from '../crawler/analyze.js';
 import { detect, fetchCompanyJobs, safeTarget, get, unsupported, candidateLinks, linkJobs } from '../crawler/adapters.js';
 import { runCheck } from '../crawler/check.js';
 
@@ -268,3 +268,19 @@ assert.ok(analyzeJob({ id: 'g3', title: 'Coordinador de Monitoreo de Fauna', url
 assert.ok(analyzeJob({ id: 'g4', title: 'Biologist', url: 'https://g/4', workplaceType: 'remote', location: 'Remote', text: 'Fluent Spanish is required.' }, bco, sp, now).job.concerns.some((c) => /fluent or advanced Spanish/.test(c)));
 
 console.log('All checks passed.');
+
+// Other remote roles: kept only when open to Barbados and paid at least the main floor
+assert.equal(otherRole('Senior Project Manager'), 'Project management');
+assert.equal(otherRole('Bilingual Spanish Program Coordinator'), 'Project management');
+assert.equal(otherRole('Senior Software Engineer'), null);
+assert.equal(otherRole('Sales Account Manager'), null);
+const brd = { id: 'board-acme', name: 'Acme', board: 'Himalayas' };
+const pm = (extra) => analyzeJob({ id: 'pm', title: 'Senior Project Manager', url: 'https://x/pm', location: 'Remote (Worldwide)', workplaceType: 'remote', anywhere: true, text: 'Lead projects.', ...extra }, brd, profile, now);
+assert.equal(pm({ salary: { min: 90000, max: 120000, interval: 'year' } }).job.field, 'other');
+assert.equal(pm({ salary: { min: 90000, max: 120000, interval: 'year' } }).job.roleType, 'Project management');
+assert.ok(pm({}).skip, 'other role with no pay is dropped');
+assert.ok(pm({ salary: { min: 50000, max: 70000, interval: 'year' } }).skip, 'other role under the floor is dropped');
+assert.ok(pm({ anywhere: false, location: 'Remote (United States)', salary: { min: 90000, max: 120000, interval: 'year' } }).skip, 'other role limited to the US is dropped');
+assert.equal(analyzeJob({ id: 'wb', title: 'Wildlife Biologist', url: 'https://x/wb', location: 'Remote', anywhere: true, text: 'wildlife surveys' }, brd, profile, now).job.field, 'environmental');
+console.log('Other role checks passed.');
+

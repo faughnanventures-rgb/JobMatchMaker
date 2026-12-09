@@ -231,6 +231,30 @@ export function relevance(title, text) {
   return { ok, titleScore, score: titleScore + Math.min(fit.length, 8), fit };
 }
 
+// ---------- Other remote roles ----------
+// Work outside his field that his skills carry over to. These are kept only when they can be done
+// from Barbados (open worldwide or to Barbados) and the listed pay reaches the main floor.
+const OTHER_ROLES = [
+  ['Project management', /\b(project|program|programme|portfolio|delivery) (manager|management|lead|director|coordinator|specialist)\b|\bpmo\b|\bscrum master\b/i],
+  ['Operations', /\b(business )?operations? (manager|lead|director|specialist|analyst|coordinator)\b|\bchief of staff\b/i],
+  ['Research and analysis', /\b(research|policy|business|operations|risk|market|data|strategy) analyst\b|\bresearch (scientist|associate|manager|lead|specialist)\b|\bresearcher\b/i],
+  ['Compliance and regulatory', /\bcompliance\b|\bregulatory\b|\brisk (manager|specialist|lead)\b|\bauditor\b|\bquality (assurance|manager|lead)\b/i],
+  ['Consulting', /\bconsultant\b|\badvis[eo]r\b/i],
+  ['Writing and editing', /\btechnical writer\b|\bwriter\b|\beditor\b|\bcontent (strategist|manager)\b|\bproposal (manager|writer)\b/i],
+  ['Customer and partner work', /\bcustomer success\b|\baccount manager\b|\bpartner(ship)?s? manager\b|\bclient (success|services) (manager|lead)\b|\bimplementation (manager|specialist|consultant|lead)\b/i],
+  ['AI training and expert review', /\bai (trainer|tutor|training|evaluator)\b|\bsubject matter expert\b|\bexpert\b|\bannotat/i],
+  ['Spanish and bilingual', /\bspanish\b|\bbilingual\b|\bespañol\b/i],
+];
+const OTHER_EXCLUDE = /software|developer|\bengineer|devops|front[- ]?end|back[- ]?end|full[- ]?stack|\bnurs|physician|doctor|therap|clinical|pharma|medical|dental|attorney|lawyer|paralegal|counsel|accountant|accounting|bookkeep|\bcpa\b|\btax\b|sales|business development|\bsdr\b|\bbdr\b|recruit|designer|\bux\b|\bui\b|marketing|\bseo\b|social media|teacher|(?<!ai )tutor|\bintern\b|internship|driver|warehouse|call cent|customer (service|support)|support (agent|specialist|representative)|data entry|virtual assistant|executive assistant|transcri|salesforce|\bsap\b|workday|netsuite|oracle|servicenow|\berp\b|\bcrm\b|\bjunior\b|\bentry[- ]level\b/i;
+export function otherRole(title) {
+  const t = String(title || '');
+  if (OTHER_EXCLUDE.test(t)) return null;
+  const hit = OTHER_ROLES.find(([, re]) => re.test(t));
+  return hit ? hit[0] : null;
+}
+// What a listed range comes to over a year, at its top end.
+export const yearlyTop = (pay) => (!pay ? 0 : pay.unit === 'hour' ? pay.max * 2080 : pay.unit === 'day' ? pay.max * 260 : pay.max);
+
 // Barbados roles have their own, lower pay floor.
 export const payFloor = (remote, profile) => (remote.level === 'barbados' ? profile.minBaseBarbados || profile.minBase : profile.minBase);
 
@@ -301,7 +325,9 @@ export function analyzeJob(raw, company, profile, now = new Date()) {
   const rel = relevance(raw.title, text);
   // Job board listings are judged on the job title alone (then location and pay, below).
   // Company-site listings also need the description to back the title up.
-  if (!(company.board ? rel.titleScore >= 3 : rel.ok)) return { skip: 'not a match for the role keywords' };
+  const inField = company.board ? rel.titleScore >= 3 : rel.ok;
+  const role = inField ? null : otherRole(raw.title);
+  if (!inField && !role) return { skip: 'not a match for the role keywords' };
   const remote = classifyRemote({ location: raw.location, workplaceType: raw.workplaceType, text }, profile, company);
   if (!remote.ok) return { skip: remote.why };
   const employment = isGig(raw, text) ? 'contract' : 'employee';
@@ -309,10 +335,13 @@ export function analyzeJob(raw, company, profile, now = new Date()) {
   // A listed range has to reach the floor. One that tops out below it is dropped. Postings with no pay listed are kept.
   if (pay && pay.unit === 'year' && pay.max < payFloor(remote, profile)) return { skip: 'listed pay never reaches the floor' };
   if (pay && pay.unit === 'hour' && pay.max < profile.contractMinHourly * 0.6) return { skip: 'listed pay never reaches the floor' };
+  // Other roles need pay listed, and it has to reach the main floor for a year's work.
+  if (role && (!pay || yearlyTop(pay) < profile.minBase)) return { skip: 'other role without listed pay at the floor' };
   const posted = raw.posted && !isNaN(new Date(raw.posted)) ? new Date(raw.posted).toISOString().slice(0, 10) : null;
   const due = raw.closes && !isNaN(new Date(raw.closes)) ? { closes: new Date(raw.closes).toISOString().slice(0, 10), closesNote: null } : parseDeadline(text, now);
   if (due.closes && new Date(due.closes) < new Date(now.getTime() - 864e5)) return { skip: 'application deadline has passed' };
   const abroad = workAbroad({ location: raw.location, text, anywhere: raw.anywhere }, remote);
+  if (role && abroad.abroad !== 'anywhere') return { skip: 'other role that cannot be done from Barbados' };
   const concerns = findConcerns({ title: raw.title, text, pay, employment, posted, remote: abroad.abroad === 'anywhere' ? { ...remote, level: 'full' } : remote }, company, profile, now);
   // Spanish, Latin America, and the Caribbean count in his favor.
   const spanish = (profile.languages || []).some((l) => /spanish/i.test(l)) && (SPANISH.test(`${raw.title} ${raw.location || ''} ${text}`) || SPANISH_POSTING.test(`${raw.title} ${text.slice(0, 3000)}`));
@@ -321,7 +350,7 @@ export function analyzeJob(raw, company, profile, now = new Date()) {
     job: {
       id: `${company.id}:${raw.id}`, companyId: company.id, title: String(raw.title).trim().slice(0, 200), url: String(raw.url).slice(0, 600),
       posted, closes: due.closes, closesNote: due.closesNote, pay, employment, remote: { level: remote.level, note: remote.note },
-      abroad: abroad.abroad, abroadNote: abroad.abroadNote, spanish,
+      abroad: abroad.abroad, abroadNote: abroad.abroadNote, spanish, field: role ? 'other' : 'environmental', ...(role ? { roleType: role } : {}),
       fit, concerns, score: rel.score + (spanish ? 3 : 0) + (abroad.abroad === 'anywhere' ? 2 : 0), verified: true,
       jd: clip(text, 6000),
       ...(company.board ? { source: 'board', board: company.board } : {}),

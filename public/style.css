@@ -120,6 +120,7 @@ input[type="checkbox"] { width: 24px; height: 24px; accent-color: var(--water); 
 .lvl-full { color: var(--moss); } .lvl-preferred, .lvl-restricted, .lvl-barbados { color: var(--warn); } .lvl-local, .lvl-abroad { color: var(--water); }
 .abroad { display: block; font-size: 0.9rem; font-weight: 600; margin-top: 2px; }
 .ab-anywhere { color: var(--moss); } .ab-us-only { color: var(--ink-soft); } .ab-ask { color: var(--warn); }
+.tag.other { border-color: var(--ink); color: var(--ink); font-weight: 600; }
 .tag.gig { border-color: var(--moss); color: var(--moss); font-weight: 600; } .tag.es { border-color: var(--water); color: var(--water); }
 .note { margin: 2px 0 0; color: var(--ink-soft); font-size: 0.86rem; overflow-wrap: anywhere; }
 .c-concerns ul { margin: 0; padding-left: 16px; }
