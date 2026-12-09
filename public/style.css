@@ -44,6 +44,23 @@ button, select, input, textarea { font: inherit; color: inherit; }
 .runline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 14px; }
 #runMsg { color: var(--ink-soft); flex: 1 1 240px; }
 #runBar { flex-basis: 100%; }
+.layout { display: flex; gap: 8px; margin: 10px 0; }
+.layout button { font: inherit; padding: 6px 14px; border: 1px solid var(--rule); background: transparent; color: var(--ink); border-radius: 4px; cursor: pointer; }
+.layout button[aria-pressed="true"] { border-color: var(--ink); font-weight: 600; text-decoration: underline; }
+.tablewrap { overflow-x: auto; }
+.jt { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+.jt th, .jt td { text-align: left; vertical-align: top; padding: 10px 10px; border-bottom: 1px solid var(--rule); }
+.jt thead th { font: 500 1.02rem/1.2 var(--head); color: var(--ink-soft); background: var(--paper-2); }
+.jt tbody th { font-weight: 600; }
+.jt .ttags { display: block; margin-top: 4px; }
+.jt tr.is-new > th { box-shadow: inset 5px 0 0 var(--flag); padding-left: 14px; }
+.jt .tdetail > td { padding: 0; background: var(--paper-2); }
+.jt .tdetail .row { border-bottom: 0; }
+@media (max-width: 760px) { .jt .t-hide { display: none; } }
+.searching #runMsg { font-weight: 600; color: var(--ink); }
+.searching #runMsg::before { content: ""; display: inline-block; width: 0.9em; height: 0.9em; margin-right: 8px; vertical-align: -0.1em; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin 0.9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .searching #runMsg::before { animation: none; border-right-color: currentColor; } }
 progress { width: 100%; height: 14px; accent-color: var(--water); }
 .row.from-board { background: color-mix(in srgb, var(--water) 9%, var(--paper)); box-shadow: inset 7px 0 0 var(--water); }
 .row.from-board.is-new::before { left: 7px; }

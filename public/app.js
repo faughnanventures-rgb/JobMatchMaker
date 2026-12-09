@@ -19,7 +19,7 @@
   const text = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
   const goodKey = (k) => typeof k === 'string' && k.length > 0 && k.length <= 300 && !['__proto__', 'constructor', 'prototype'].includes(k);
   function clean(raw) {
-    const m = { jobs: Object.create(null), stars: Object.create(null), blocked: Object.create(null), requests: [], lastVisit: null, base: { resume: '', cover: '' }, code: '', installSeen: false, showBoards: true, manual: Object.create(null), prefs: { abroad: '', emp: '' } };
+    const m = { jobs: Object.create(null), stars: Object.create(null), blocked: Object.create(null), requests: [], lastVisit: null, base: { resume: '', cover: '' }, code: '', installSeen: false, showBoards: true, manual: Object.create(null), prefs: { abroad: '', emp: '', layout: 'table' } };
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return m;
     const each = (o, fn) => { if (o && typeof o === 'object' && !Array.isArray(o)) for (const k of Object.keys(o).slice(0, 5000)) if (goodKey(k)) fn(k, o[k]); };
     each(raw.jobs, (k, v) => {
@@ -41,7 +41,7 @@
     m.code = text(raw.code, 200);
     m.installSeen = raw.installSeen === true;
     m.showBoards = raw.showBoards !== false;
-    if (raw.prefs && typeof raw.prefs === 'object') m.prefs = { abroad: ['', 'anywhere', 'anywhere-ask', 'us-only'].includes(raw.prefs.abroad) ? raw.prefs.abroad : '', emp: ['', 'employee', 'contract'].includes(raw.prefs.emp) ? raw.prefs.emp : '' };
+    if (raw.prefs && typeof raw.prefs === 'object') m.prefs = { abroad: ['', 'anywhere', 'anywhere-ask', 'us-only'].includes(raw.prefs.abroad) ? raw.prefs.abroad : '', emp: ['', 'employee', 'contract'].includes(raw.prefs.emp) ? raw.prefs.emp : '', layout: raw.prefs.layout === 'cards' ? 'cards' : 'table' };
     m.lastVisit = text(raw.lastVisit, 40) || null;
     return m;
   }
@@ -169,6 +169,24 @@
     return esc(j.pay.text) + extra;
   }
 
+  const expanded = new Set();
+  function tableRow(j, i) {
+    const c = co.get(j.companyId) || { name: j.companyId };
+    const s = statusOf(j), open = expanded.has(j.id), fresh = isNew(j) && !j.closed;
+    const level = Object.hasOwn(LEVEL, j.remote?.level) ? j.remote.level : 'full', ab = abroadOf(j);
+    const tags = [j.employment === 'contract' ? '<span class="tag gig">Gig</span>' : '', j.spanish ? '<span class="tag es">Spanish a plus</span>' : '', fresh ? '<span class="newtag">New</span>' : ''].filter(Boolean).join(' ');
+    return `<tr class="tsum${fresh ? ' is-new' : ''}">
+      <th scope="row"><a href="${esc(safeUrl(j.url))}" target="_blank" rel="noopener noreferrer">${esc(j.title)}<span class="sr"> (opens the posting in a new tab)</span></a>${tags ? `<span class="ttags">${tags}</span>` : ''}</th>
+      <td>${esc(c.name)}</td>
+      <td>${j.pay?.text ? esc(j.pay.text) : '<span class="sub">Not listed</span>'}</td>
+      <td>${ABROAD[ab] ? `<span class="abroad ab-${ab}">${esc(ABROAD[ab])}</span>` : esc(LEVEL[level])}</td>
+      <td class="t-hide">${ageHtml(j)}</td>
+      <td class="t-hide">${esc(STATUS_NAME[s] || 'To review')}</td>
+      <td><button type="button" class="btn quiet" data-action="expand" data-job="${esc(j.id)}" aria-expanded="${open}" aria-controls="jd${i}">${open ? 'Hide details' : 'Details'}<span class="sr">: ${esc(j.title)}</span></button></td>
+    </tr>
+    <tr class="tdetail" id="jd${i}" ${open ? '' : 'hidden'}><td colspan="7">${rowHtml(j, i)}</td></tr>`;
+  }
+
   function rowHtml(j, i) {
     const c = co.get(j.companyId) || { id: j.companyId, name: j.companyId };
     const m = mark(j.id), s = statusOf(j), starred = !!marks.stars[j.companyId], fresh = isNew(j) && !j.closed;
@@ -207,7 +225,7 @@
   }
 
   const EMPTY = {
-    review: 'Nothing new to review. The check runs every day, starting at 11 in the morning, Eastern time.',
+    review: 'Nothing new to review. The site pulls fresh jobs when you open it, and the Pull fresh jobs now button pulls again any time.',
     interested: 'No jobs marked interested yet. Set a job\'s status to Interested to keep it here.',
     applied: 'No applications tracked yet. Set a job\'s status to Applied after you send one, then pick the resume and cover letter you used.',
     hidden: 'No hidden jobs. Use Hide on any job you don\'t want to see again.',
@@ -223,8 +241,14 @@
     $('tabs').innerHTML = TABS.map(([k, l]) => `<button type="button" data-action="tab" data-tab="${k}" aria-pressed="${k === tab}">${l}<span class="n">${counts[k]}<span class="sr"> ${counts[k] === 1 ? 'job' : 'jobs'}</span></span></button>`).join('');
     shown.sort(sorter());
     shownCount = shown.length;
-    $('rows').innerHTML = shown.length ? shown.map(rowHtml).join('')
-      : `<p class="empty">${counts[tab] ? 'No jobs match these filters. Clear a filter to see more.' : EMPTY[tab]}</p>`;
+    const table = marks.prefs.layout !== 'cards';
+    for (const b of document.querySelectorAll('[data-action="layout"]')) b.setAttribute('aria-pressed', String((b.dataset.layout === 'table') === table));
+    $('sheetHead').hidden = table || !shown.length;
+    $('rows').innerHTML = !shown.length ? `<p class="empty">${counts[tab] ? 'No jobs match these filters. Clear a filter to see more.' : EMPTY[tab]}</p>`
+      : table ? `<div class="tablewrap"><table class="jt"><caption class="sr">Jobs. Use Details on a row to see everything about that job.</caption>
+        <thead><tr><th scope="col">Job</th><th scope="col">Company</th><th scope="col">Pay</th><th scope="col">Where</th><th scope="col" class="t-hide">Open</th><th scope="col" class="t-hide">Status</th><th scope="col"><span class="sr">Details</span></th></tr></thead>
+        <tbody>${shown.map(tableRow).join('')}</tbody></table></div>`
+      : shown.map(rowHtml).join('');
   }
 
   function renderSummary() {
@@ -313,31 +337,34 @@
     $('runBar').hidden = pct === null; if (pct !== null) $('runProg').value = pct;
     $('runMsg').textContent = msg; $('runBtn').disabled = !!busy;
   }
-  async function startRun() {
-    setRun(3, 'Asking for a new check.', true);
-    const r = await api('/api/run', { action: 'start' });
-    if (r.status === 200) return trackRun(Date.now());
-    setRun(null, apiProblem(r, 'Running a check from here'), false);
-  }
-  function trackRun(since) {
-    const before = data.generatedAt; let tries = 0;
-    const stop = (msg, pct = null) => { clearInterval(runTimer); runTimer = null; setRun(pct, msg, false); say(msg); };
-    const tick = async () => {
-      tries++;
-      const r = await api('/api/run', { action: 'status' });
-      const run = r.data && r.data.run;
-      if (r.status !== 200 || !run) { if (tries > 5) stop('The check status could not be read. Reload the page in a few minutes.'); return; }
-      if (new Date(run.startedAt).getTime() < since - 90000) { setRun(5, 'Waiting for the check to start.', true); if (tries > 20) stop('The check did not start. Try again.'); return; }
-      if (run.status !== 'completed') { setRun(run.total ? 10 + Math.round(70 * num(run.done) / num(run.total)) : 8, run.step ? `Checking. Current step: ${text(run.step, 80)}.` : 'The check is waiting in line.', true); return; }
-      if (run.conclusion !== 'success') return stop('The check ran into a problem. The last good list is still shown.');
-      setRun(88, 'Check finished. Publishing the new list.', true);
-      try {
-        const d = await (await fetch('data/jobs.json', { cache: 'no-store', credentials: 'omit' })).json();
-        if (d && d.generatedAt && d.generatedAt !== before) { useData(d); return stop(`Updated. ${data.jobs.filter((j) => tabOf(j) === 'review').length} to review.`, 100); }
-      } catch { /* not published yet */ }
-      if (tries > 80) stop('The check finished. Reload the page in a minute to see the new list.');
-    };
-    clearInterval(runTimer); runTimer = setInterval(tick, 7000); tick();
+  // A pull reads every company site and job board right now. The answer is kept in this browser,
+  // so the next visit opens on it and pulls again only when it is more than a few hours old.
+  const LATEST = 'jobwatch.latest.v1';
+  const STALE_HOURS = 6;
+  let pulling = false;
+  const keepLatest = (d) => { try { localStorage.setItem(LATEST, JSON.stringify(d)); } catch { /* full or blocked: the list still shows this time */ } };
+  const savedLatest = () => { try { const d = JSON.parse(localStorage.getItem(LATEST) || 'null'); return d && Array.isArray(d.jobs) && d.generatedAt ? d : null; } catch { return null; } };
+  const ageHours = (d) => (Date.now() - new Date(d?.generatedAt || 0).getTime()) / 36e5;
+  async function startRun(auto = false) {
+    if (pulling) return;
+    pulling = true;
+    let pct = 4;
+    const steps = ['Searching company career sites', 'Searching company career sites', 'Searching worldwide remote job boards', 'Searching consulting and contract gigs', 'Sorting the best fits'];
+    const show = () => { $('runProg').value = pct; $('runMsg').textContent = `${steps[Math.min(steps.length - 1, Math.floor(pct / 19))]}... This takes a minute or two${auto ? ', and the last list shows meanwhile' : ''}.`; };
+    setRun(pct, '', true); show(); say('Searching for fresh jobs.');
+    document.body.classList.add('searching');
+    clearInterval(runTimer); runTimer = setInterval(() => { pct = Math.min(94, pct + (pct < 60 ? 3 : 1)); show(); }, 3000);
+    const r = await api('/api/pull', {});
+    clearInterval(runTimer); runTimer = null; pulling = false; document.body.classList.remove('searching');
+    if (r.status === 200 && r.data && Array.isArray(r.data.jobs)) {
+      const firstSeen = new Map(data.jobs.map((j) => [j.id, j.firstSeen]));
+      for (const j of r.data.jobs) if (firstSeen.get(j.id) && firstSeen.get(j.id) < (j.firstSeen || '9')) j.firstSeen = firstSeen.get(j.id);
+      useData(r.data); keepLatest(r.data);
+      const msg = `Updated just now. ${data.jobs.filter((j) => tabOf(j) === 'review').length} to review.`;
+      setRun(null, msg, false); say(msg); return;
+    }
+    const msg = apiProblem(r, 'Pulling jobs') + ' The last list is still shown.';
+    setRun(null, msg, false); say(msg);
   }
   async function linkAction(a) {
     const name = $('vName').value.trim(), url = $('vUrl').value.trim(), msg = (t) => { $('vMsg').textContent = t; };
@@ -359,10 +386,7 @@
       if (r.status !== 200) return msg(text(r.data.error, 200) || apiProblem(r, 'Saving a company'));
       const done = `${r.data.added ? 'Added' : 'Updated'} ${text(r.data.name, 120)}.`;
       $('vId').value = $('vName').value = $('vUrl').value = ''; $('vSave').disabled = true;
-      msg(`${done} Starting a check.`);
-      const go = await api('/api/run', { action: 'start' });
-      if (go.status === 200) { msg(`${done} A check is running now and takes a few minutes.`); trackRun(Date.now()); }
-      else msg(`${done} It will be included in the next check.`);
+      msg(`${done} It is included in the next pull, a minute or so after saving.`);
     }
   }
 
@@ -491,6 +515,12 @@
     }
     else if (a === 'company') openCompany(cid, pathTo(el));
     else if (a === 'runNow') startRun();
+    else if (a === 'layout') { marks.prefs = { ...marks.prefs, layout: el.dataset.layout === 'cards' ? 'cards' : 'table' }; save(); renderJobs(); say(marks.prefs.layout === 'cards' ? 'Showing full details for every job.' : 'Showing a table. Use Details on a row to see more.'); }
+    else if (a === 'expand') {
+      const jid = el.dataset.job, row = $(el.getAttribute('aria-controls')); if (!row) return;
+      const open = row.hidden; row.hidden = !open; open ? expanded.add(jid) : expanded.delete(jid);
+      el.setAttribute('aria-expanded', String(open)); el.firstChild.textContent = open ? 'Hide details' : 'Details';
+    }
     else if (a === 'goManual') { view = 'companies'; render(); $('manualH').focus(); $('manualH').scrollIntoView(); }
     else if (a === 'manualDone') { if (!goodKey(cid)) return; marks.manual[cid] = today(); save(); renderCompanies(); (document.querySelector('#manualList [data-action="manualDone"]') || $('manualH')).focus(); say(`Marked ${cname} as checked today.`); }
     else if (a === 'diag') {
@@ -613,7 +643,7 @@
     else if (el.id === 'vUrl' || el.id === 'vName') { if (el.id === 'vUrl') $('vSave').disabled = true; if (el.id === 'vName') $('vId').value = ''; }
     else if (el.closest('.filters')) {
       if (el.id === 'fBoards') { marks.showBoards = el.checked; save(); }
-      if (el.id === 'fAbroad' || el.id === 'fEmp') { marks.prefs = { abroad: $('fAbroad').value, emp: $('fEmp').value }; save(); }
+      if (el.id === 'fAbroad' || el.id === 'fEmp') { marks.prefs = { ...marks.prefs, abroad: $('fAbroad').value, emp: $('fEmp').value }; save(); }
       if (el.id === 'fMin') { const floor = num(data.profile?.minBase); if (el.value !== '' && floor && num(el.value) < floor) { el.value = floor; $('ioMsg').textContent = ''; } }
       renderJobs(); say(`${shownCount} ${shownCount === 1 ? 'job' : 'jobs'} shown.`); }
   });
@@ -648,9 +678,11 @@
   if (window.matchMedia('(min-width: 1181px)').matches) $('filt').open = true;
   $('fBoards').checked = marks.showBoards !== false;
   $('fAbroad').value = marks.prefs.abroad; $('fEmp').value = marks.prefs.emp;
-  fetch('data/jobs.json', { cache: 'no-store', credentials: 'omit' }).then((r) => { note(`data/jobs.json answered ${r.status}`); if (!r.ok) throw new Error('missing'); return r.json(); }).then(useData)
-    .catch(() => { try { useData(sample()); } catch { $('summary').textContent = 'The job list could not be loaded. Try again later.'; } })
+  fetch('data/jobs.json', { cache: 'no-store', credentials: 'omit' }).then((r) => { note(`data/jobs.json answered ${r.status}`); if (!r.ok) throw new Error('missing'); return r.json(); })
+    .then((d) => { const kept = savedLatest(); useData(kept && ageHours(kept) < ageHours(d) ? kept : d); })
+    .catch(() => { const kept = savedLatest(); try { useData(kept || sample()); } catch { $('summary').textContent = 'The job list could not be loaded. Try again later.'; } })
     .finally(() => {
+      if (ageHours(data) > STALE_HOURS) startRun(true);
       idb.all().then((d) => { docs = (d || []).filter((x) => x && typeof x.id === 'string' && typeof x.label === 'string'); if (docs.length) render(); }).catch(() => {});
       const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
       if (!marks.installSeen && !standalone) setTimeout(() => { if (!document.querySelector('dialog[open]')) openInstall('#top'); }, 1200);
