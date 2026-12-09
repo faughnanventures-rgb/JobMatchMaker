@@ -19,7 +19,7 @@
   const text = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
   const goodKey = (k) => typeof k === 'string' && k.length > 0 && k.length <= 300 && !['__proto__', 'constructor', 'prototype'].includes(k);
   function clean(raw) {
-    const m = { jobs: Object.create(null), stars: Object.create(null), blocked: Object.create(null), requests: [], lastVisit: null, base: { resume: '', cover: '' }, code: '', installSeen: false, showBoards: true, manual: Object.create(null) };
+    const m = { jobs: Object.create(null), stars: Object.create(null), blocked: Object.create(null), requests: [], lastVisit: null, base: { resume: '', cover: '' }, code: '', installSeen: false, showBoards: true, manual: Object.create(null), prefs: { abroad: '', emp: '' } };
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return m;
     const each = (o, fn) => { if (o && typeof o === 'object' && !Array.isArray(o)) for (const k of Object.keys(o).slice(0, 5000)) if (goodKey(k)) fn(k, o[k]); };
     each(raw.jobs, (k, v) => {
@@ -41,6 +41,7 @@
     m.code = text(raw.code, 200);
     m.installSeen = raw.installSeen === true;
     m.showBoards = raw.showBoards !== false;
+    if (raw.prefs && typeof raw.prefs === 'object') m.prefs = { abroad: ['', 'anywhere', 'anywhere-ask', 'us-only'].includes(raw.prefs.abroad) ? raw.prefs.abroad : '', emp: ['', 'employee', 'contract'].includes(raw.prefs.emp) ? raw.prefs.emp : '' };
     m.lastVisit = text(raw.lastVisit, 40) || null;
     return m;
   }
@@ -90,7 +91,10 @@
   const setMark = (id, patch) => { if (!goodKey(id)) return; marks.jobs[id] = { ...mark(id), ...patch }; save(); };
   const statusOf = (j) => mark(j.id).status || '';
   const isNew = (j) => !prevVisit || (j.firstSeen && j.firstSeen > prevVisit.slice(0, 10));
-  const annual = (p) => (p ? (p.unit === 'hour' ? num(p.max) * 1880 : num(p.max)) : 0);
+  const annual = (p) => (p ? (p.unit === 'hour' ? num(p.max) * 1880 : p.unit === 'day' ? num(p.max) * 220 : num(p.max)) : 0);
+  // Older checks did not record this. A remote job with no answer is treated as "not stated".
+  const abroadOf = (j) => (['anywhere', 'us-only', 'ask', 'onsite'].includes(j.abroad) ? j.abroad : (['full', 'preferred', 'restricted'].includes(j.remote?.level) ? 'ask' : 'onsite'));
+  const ABROAD = { anywhere: 'Work from anywhere', 'us-only': 'US only', ask: 'Ask about working abroad' };
   const when = (j) => String(j.posted || j.firstSeen || '');
 
   function tabOf(j) {
@@ -105,8 +109,11 @@
 
   function passes(j) {
     const c = co.get(j.companyId) || {};
-    const t = $('fType').value, r = $('fRemote').value, e = $('fEmp').value, min = num($('fMin').value);
+    const t = $('fType').value, r = $('fRemote').value, e = $('fEmp').value, min = num($('fMin').value), ab = $('fAbroad').value;
     if (t && c.type !== t) return false;
+    if (ab === 'anywhere' && abroadOf(j) !== 'anywhere') return false;
+    if (ab === 'anywhere-ask' && !['anywhere', 'ask'].includes(abroadOf(j))) return false;
+    if (ab === 'us-only' && abroadOf(j) !== 'us-only') return false;
     if (r && j.remote?.level !== r) return false;
     if (e && j.employment !== e) return false;
     if ($('fPay').checked && !j.pay) return false;
@@ -121,6 +128,7 @@
     const s = $('fSort').value;
     if (s === 'pay') return (a, b) => annual(b.pay) - annual(a.pay) || byNew(a, b);
     if (s === 'due') return (a, b) => String(a.closes || '9999').localeCompare(String(b.closes || '9999')) || byNew(a, b);
+    if (s === 'fit') return (a, b) => num(b.score) - num(a.score) || byNew(a, b);
     if (s === 'star') return (a, b) => (marks.stars[b.companyId] ? 1 : 0) - (marks.stars[a.companyId] ? 1 : 0) || byNew(a, b);
     return byNew;
   }
@@ -149,6 +157,9 @@
     if (j.pay.unit === 'hour') {
       const floor = num(data.profile?.contractMinHourly) || 55;
       extra = `<span class="sub">${num(j.pay.max) >= floor ? 'Meets' : 'Under'} the $${floor} an hour contract floor</span>`;
+    } else if (j.pay.unit === 'day') {
+      const floor = (num(data.profile?.contractMinHourly) || 55) * 8;
+      extra = `<span class="sub">${num(j.pay.max) >= floor ? 'Meets' : 'Under'} about $${floor} a day, the contract floor over 8 hours</span>`;
     }
     return esc(j.pay.text) + extra;
   }
@@ -167,11 +178,12 @@
       </div>
       <div class="c-job"><h3 id="jt${i}"><a href="${esc(safeUrl(j.url))}" target="_blank" rel="noopener noreferrer">${esc(j.title)}<span class="sr"> (opens the posting in a new tab)</span></a></h3>
         ${board ? `<span class="tag board">From a job board: ${esc(j.board || 'job board')}</span> ` : ''}
-        ${j.employment === 'contract' ? '<span class="tag">Contract</span> ' : ''}
+        ${j.employment === 'contract' ? '<span class="tag gig">Contract or consulting gig</span> ' : ''}
+        ${j.spanish ? '<span class="tag es">Spanish a plus</span> ' : ''}
         ${j.closed ? `<span class="tag caution">Posting closed ${esc(fmtDate(noon(j.closedAt || j.lastSeen)))}</span> ` : ''}
         ${j.verified === false ? '<span class="tag caution">Not confirmed on the company site</span>' : ''}</div>
       <div class="c-pay"><span class="lab show">Pay</span>${payHtml(j)}</div>
-      <div class="c-remote"><span class="lab show">Where</span><span class="lvl lvl-${level}">${esc(LEVEL[level])}</span>${j.remote?.note ? `<p class="note">${esc(j.remote.note)}</p>` : ''}</div>
+      <div class="c-remote"><span class="lab show">Where</span><span class="lvl lvl-${level}">${esc(LEVEL[level])}</span>${ABROAD[abroadOf(j)] ? `<span class="abroad ab-${abroadOf(j)}">${esc(ABROAD[abroadOf(j)])}</span>${j.abroadNote && abroadOf(j) !== 'ask' ? `<p class="note">${esc(j.abroadNote)}</p>` : ''}` : ''}${j.remote?.note ? `<p class="note">${esc(j.remote.note)}</p>` : ''}</div>
       <div class="c-fit"><span class="lab show">Why it fits</span>${Array.isArray(j.fit) && j.fit.length ? 'Matches ' + esc(j.fit.join(', ')) : '<span class="sub">Title match only</span>'}</div>
       <div class="c-concerns"><span class="lab show">Concerns</span>${Array.isArray(j.concerns) && j.concerns.length ? '<ul>' + j.concerns.map((x) => `<li>${esc(x)}</li>`).join('') + '</ul>' : '<span class="sub">None spotted</span>'}</div>
       <div class="c-actions">
@@ -190,7 +202,7 @@
   }
 
   const EMPTY = {
-    review: 'Nothing new to review. The check runs every day at 11 in the morning, Eastern time.',
+    review: 'Nothing new to review. The check runs every day, starting at 11 in the morning, Eastern time.',
     interested: 'No jobs marked interested yet. Set a job\'s status to Interested to keep it here.',
     applied: 'No applications tracked yet. Set a job\'s status to Applied after you send one, then pick the resume and cover letter you used.',
     hidden: 'No hidden jobs. Use Hide on any job you don\'t want to see again.',
@@ -216,7 +228,9 @@
     const failed = (data.health || []).filter((h) => h && h.ok === false).length;
     const d = new Date(data.generatedAt);
     const whenTxt = isNaN(d) ? '' : `Checked ${d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}. `;
+    const anywhere = open.filter((j) => abroadOf(j) === 'anywhere').length, gigs = open.filter((j) => j.employment === 'contract').length;
     $('summary').innerHTML = `${esc(whenTxt)}<strong>${open.length} to review</strong>${prevVisit ? `, ${fresh} new since your last visit` : ''}.` +
+      (open.length ? ` ${anywhere} can be done from anywhere and ${gigs} ${gigs === 1 ? 'is a' : 'are'} contract or consulting ${gigs === 1 ? 'gig' : 'gigs'}.` : '') +
       (failed ? ` ${failed} company ${failed === 1 ? 'site' : 'sites'} could not be read. <button type="button" class="linklike" data-action="goManual">See the sites to check yourself</button>` : '');
     $('notice').innerHTML = data.sample ? '<p class="notice">These rows come from a manual test, not a live check. They are replaced the first time the scheduled check runs.</p>' : '';
   }
@@ -585,6 +599,7 @@
     else if (el.id === 'vUrl' || el.id === 'vName') { if (el.id === 'vUrl') $('vSave').disabled = true; if (el.id === 'vName') $('vId').value = ''; }
     else if (el.closest('.filters')) {
       if (el.id === 'fBoards') { marks.showBoards = el.checked; save(); }
+      if (el.id === 'fAbroad' || el.id === 'fEmp') { marks.prefs = { abroad: $('fAbroad').value, emp: $('fEmp').value }; save(); }
       if (el.id === 'fMin') { const floor = num(data.profile?.minBase); if (el.value !== '' && floor && num(el.value) < floor) { el.value = floor; $('ioMsg').textContent = ''; } }
       renderJobs(); say(`${shownCount} ${shownCount === 1 ? 'job' : 'jobs'} shown.`); }
   });
@@ -618,6 +633,7 @@
   const sample = () => { const el = $('sample'); if (!el) throw new Error('no data'); return JSON.parse(el.textContent); };
   if (window.matchMedia('(min-width: 1181px)').matches) $('filt').open = true;
   $('fBoards').checked = marks.showBoards !== false;
+  $('fAbroad').value = marks.prefs.abroad; $('fEmp').value = marks.prefs.emp;
   fetch('data/jobs.json', { cache: 'no-store', credentials: 'omit' }).then((r) => { note(`data/jobs.json answered ${r.status}`); if (!r.ok) throw new Error('missing'); return r.json(); }).then(useData)
     .catch(() => { try { useData(sample()); } catch { $('summary').textContent = 'The job list could not be loaded. Try again later.'; } })
     .finally(() => {

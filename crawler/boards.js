@@ -3,10 +3,11 @@
 // Only boards with a public feed meant for this kind of use are read. Two of them need a free key.
 import { get } from './adapters.js';
 
-const US_OK = /usa|united states|u\.s\.|north america|americas|worldwide|anywhere|global|^$/i;
+const US_OK = /usa|united states|u\.s\.|north america|americas|worldwide|anywhere|global|latam|latin america|caribbean|barbados|^$/i;
 const enc = encodeURIComponent;
 // Single words find more on the small boards than whole phrases do.
 const words = (profile) => profile.boardWords || ['environmental', 'wildlife', 'conservation', 'ecology', 'sustainability', 'permitting', 'biologist', 'gis'];
+const gigWords = (profile) => profile.gigWords || ['environmental consultant', 'biodiversity', 'wildlife', 'conservation', 'environmental and social', 'habitat'];
 
 async function remotive(profile) {
   const jobs = [];
@@ -48,6 +49,66 @@ async function workingNomads() {
     company: j.company_name, id: `workingnomads-${String(j.url || '').split('/').filter(Boolean).pop()}`, title: j.title, url: j.url,
     workplaceType: 'remote', location: `Remote${j.location ? ' (' + j.location + ')' : ''}`, posted: j.pub_date, html: j.description || '',
   }));
+}
+
+// Himalayas: remote jobs worldwide, each with the countries it is open to. No key needed.
+// Its terms ask that jobs link to the listing's own apply link and credit Himalayas, which the
+// dashboard does ("From a job board: Himalayas"). An empty country list means worldwide.
+const when = (v) => { if (v == null || v === '') return null; const n = Number(v); const d = Number.isFinite(n) ? new Date(n < 1e12 ? n * 1000 : n) : new Date(v); return isNaN(d) ? null : d.toISOString(); };
+async function himalayas(profile, env, pause = async () => {}) {
+  const jobs = [];
+  const seen = new Set();
+  for (const q of [...new Set([...words(profile), ...gigWords(profile)])]) {
+    const data = await get(`https://himalayas.app/jobs/api/search?q=${enc(q)}&sort=recent&page=1`, { json: true, sameHost: true });
+    for (const j of data.jobs || []) {
+      if (!j || seen.has(j.guid)) continue;
+      seen.add(j.guid);
+      const places = [].concat(j.locationRestrictions || []).map((x) => String(typeof x === 'string' ? x : x?.name || '')).filter(Boolean);
+      const us = places.some((x) => /united states|^usa?$/i.test(x));
+      const bb = places.some((x) => /barbados/i.test(x));
+      if (places.length && !us && !bb) continue; // only open to people in other countries
+      const period = String(j.salaryPeriod || 'year').toLowerCase();
+      const usd = !j.currency || /usd/i.test(j.currency);
+      jobs.push({
+        company: j.companyName, id: `himalayas-${j.guid}`, title: j.title, url: j.applicationLink, workplaceType: 'remote',
+        location: `Remote (${places.length ? places.slice(0, 6).join(', ') + (places.length > 6 ? ' and more' : '') : 'Worldwide'})`,
+        anywhere: !places.length || bb ? true : (us ? false : null),
+        commitment: j.employmentType || '', posted: when(j.pubDate), closes: when(j.expiryDate),
+        html: j.description || j.excerpt || '',
+        salary: usd && j.minSalary ? { min: Number(j.minSalary), max: Number(j.maxSalary || j.minSalary), interval: /hour/.test(period) ? 'hour' : /day/.test(period) ? 'day' : /year|annual/.test(period) ? 'year' : 'other' } : null,
+      });
+    }
+    await pause();
+  }
+  return jobs.map((j) => (j.salary && j.salary.interval === 'other' ? { ...j, salary: null } : j));
+}
+
+// ReliefWeb (run by the UN): international development and conservation jobs and short consultancies,
+// many in Latin America and the Caribbean and many in Spanish. Needs RELIEFWEB_APPNAME, a free name
+// ReliefWeb approves (apidoc.reliefweb.int). Some are home-based, others are on site in the region.
+async function reliefweb(profile, env) {
+  const url = `https://api.reliefweb.int/v2/jobs?appname=${enc(env.RELIEFWEB_APPNAME)}`;
+  const terms = profile.reliefwebSearch || 'environment OR environmental OR biodiversity OR conservation OR wildlife OR "protected areas" OR "natural resources" OR ambiental OR biodiversidad OR conservación';
+  const body = {
+    limit: 100, profile: 'full', sort: ['date.created:desc'],
+    query: { value: terms, fields: ['title', 'body'] },
+    filter: { operator: 'AND', conditions: [{ field: 'type.name', value: ['Consultancy', 'Job'], operator: 'OR' }, { field: 'status', value: 'published' }] },
+    fields: { include: ['id', 'title', 'url', 'url_alias', 'date.created', 'date.closing', 'source.name', 'country.name', 'city.name', 'type.name', 'body', 'how_to_apply'] },
+  };
+  const data = await get(url, { json: true, sameHost: true, method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  return (data.data || []).map((item) => {
+    const j = item.fields || {};
+    const text = `${j.body || ''}\n${j.how_to_apply || ''}`;
+    const home = /home[- ]based|remote(ly)?\b|teletrabajo|trabajo remoto|a distancia/i.test(`${j.title} ${text.slice(0, 6000)}`);
+    const place = [[].concat(j.city || []).map((c) => c.name).join(', '), [].concat(j.country || []).map((c) => c.name).join(', ')].filter(Boolean).join(', ');
+    const consult = [].concat(j.type || []).some((t) => /consultan/i.test(t.name || ''));
+    return {
+      company: [].concat(j.source || [])[0]?.name || 'Organization not named', id: `reliefweb-${item.id || j.id}`, title: j.title,
+      url: j.url_alias || j.url || `https://reliefweb.int/job/${item.id}`,
+      location: home ? `Home-based${place ? ' (' + place + ')' : ''}` : place, workplaceType: home ? 'remote' : '',
+      commitment: consult ? 'Consultancy' : '', gig: consult, posted: j.date?.created, closes: j.date?.closing, text,
+    };
+  });
 }
 
 // Needs ADZUNA_APP_ID and ADZUNA_APP_KEY (free at developer.adzuna.com).
@@ -92,6 +153,8 @@ async function usajobs(profile, env) {
 
 export function boardSources(env = {}) {
   return [
+    { name: 'Himalayas', read: himalayas },
+    env.RELIEFWEB_APPNAME ? { name: 'ReliefWeb', read: reliefweb } : { name: 'ReliefWeb', off: 'Not set up. Needs a free ReliefWeb app name. It adds international consulting gigs, many in Latin America.' },
     { name: 'Remotive', read: remotive },
     { name: 'Jobicy', read: jobicy },
     { name: 'Working Nomads', read: workingNomads },

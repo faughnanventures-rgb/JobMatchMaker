@@ -47,12 +47,15 @@
           <option value="">Anywhere</option><option value="full">Fully remote</option><option value="preferred">Remote, location preferred</option><option value="restricted">Remote, location required</option>
           <option value="local">South Florida site work</option><option value="abroad">Central America</option><option value="barbados">Barbados and Caribbean</option>
         </select></label>
-        <label>Job type <select id="fEmp"><option value="">Any</option><option value="employee">Employee</option><option value="contract">Contract</option></select></label>
+        <label>Work from abroad <select id="fAbroad">
+          <option value="">Show all</option><option value="anywhere">Work from anywhere only</option><option value="anywhere-ask">Anywhere, or not stated</option><option value="us-only">US only</option>
+        </select></label>
+        <label>Jobs and gigs <select id="fEmp"><option value="">Jobs and gigs</option><option value="employee">Jobs only</option><option value="contract">Contract and consulting gigs only</option></select></label>
         <label>Pay at least, in dollars <input type="number" id="fMin" min="0" step="5000" inputmode="numeric"></label>
         <label class="check"><input type="checkbox" id="fBoards" checked> Job board listings</label>
         <label class="check"><input type="checkbox" id="fPay"> Pay listed</label>
         <label class="check"><input type="checkbox" id="fStar"> Starred companies</label>
-        <label>Sort <select id="fSort"><option value="new">Newest</option><option value="pay">Highest pay</option><option value="star">Starred first</option><option value="due">Closing soonest</option></select></label>
+        <label>Sort <select id="fSort"><option value="new">Newest</option><option value="pay">Highest pay</option><option value="star">Starred first</option><option value="due">Closing soonest</option><option value="fit">Best fit</option></select></label>
       </div></details>
       <div class="sheet">
         <div class="sheet-head" aria-hidden="true">

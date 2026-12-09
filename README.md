@@ -1,6 +1,6 @@
 # Remote roles watch
 
-A private job watch. Twice a week it reads the careers pages of a set list of employers, keeps the roles that match, and shows them on a dashboard with pay, location notes, days open, deadlines, why each one fits, and concerns.
+A private job watch. Every day it reads the careers pages of a set list of employers, keeps the roles that match, and shows them on a dashboard with pay, location notes, days open, deadlines, why each one fits, and concerns.
 
 No personal names or details are stored in this project. The match criteria live in `data/profile.json`. Stars, statuses, notes, resumes, and cover letters are saved only in the browser of the person using the dashboard.
 
@@ -18,7 +18,9 @@ See `SECURITY.md` for the security review and `QA-REPORT.md` for what was tested
 6. **Turn on tailored drafts (optional).** See below.
 7. **Hand it over.** Send the link. On first open, each device offers to add the site to the home screen or dock.
 
-After that it runs by itself every day at 11 in the morning, Eastern time. GitHub often starts scheduled jobs 5 to 20 minutes late.
+After that it runs by itself once a day, from 11 in the morning, Eastern time. GitHub often starts scheduled jobs late, sometimes by hours, so the workflow tries several times through the day and skips itself once that day's check is done.
+
+GitHub turns off scheduled workflows in a repository that has had no activity for 60 days. The daily check saves its results, which counts as activity, so this only happens if the check stops working. If it does, open the Actions tab, choose Check job sites, and choose Enable workflow.
 
 If step 4 fails at "Save results" with a permission error, go to the repository's Settings, Actions, General, Workflow permissions, choose "Read and write permissions", and run it again.
 
@@ -52,7 +54,9 @@ The first three are open to anyone who has the site link. In place of a passphra
 
 Job boards are a second source. Their listings are marked "From a job board" with a blue edge, can be hidden with the "Job board listings" checkbox, and are dropped when the same job is already found on a company's own site.
 
+- **Himalayas** is read with no setup. It lists remote jobs worldwide, along with the countries each one is open to, so it is the best source for work-from-anywhere roles and contract work. Its terms ask that listings link to its own apply link and credit Himalayas, which the dashboard does.
 - **Remotive**, **Jobicy**, and **Working Nomads** are read with no setup. They lean toward tech, so expect few matches.
+- **ReliefWeb**, run by the UN, lists international development and conservation jobs and short consultancies, many in Latin America and the Caribbean and many in Spanish. It needs a free app name that ReliefWeb approves. Request one at apidoc.reliefweb.int, then add it in GitHub as the secret `RELIEFWEB_APPNAME`.
 - **Adzuna** covers far more. Get a free key at developer.adzuna.com, then in GitHub open Settings, Secrets and variables, Actions, and add `ADZUNA_APP_ID` and `ADZUNA_APP_KEY`.
 - **USAJOBS** covers federal jobs, including the Smithsonian and the Fish and Wildlife Service, and lists closing dates. Get a free key at developer.usajobs.gov, then add `USAJOBS_KEY` and `USAJOBS_EMAIL` the same way.
 
@@ -82,7 +86,9 @@ Editing `data/companies.json` or `data/profile.json` directly on GitHub also sta
 
 - Fully remote roles, on site or hybrid roles in South Florida, roles based in Central America, and roles based in Barbados or the wider Caribbean. The place lists are in `data/profile.json`.
 - Pay floor: $80,000 base, or $50,000 for Barbados and Caribbean roles. If a posting lists a pay range, the low end has to meet the floor. Postings with no pay listed are kept and say so. Pay shown in Barbados dollars is converted at 2 to 1.
-- Contract roles are compared against a $55 an hour floor.
+- Contract and consulting gigs are compared against a $55 an hour floor, or about $440 a day for day rates. A gig is a posting that says contract, freelance, consultancy, 1099, or terms of reference. A "Consultant" title alone at a consulting firm is treated as a salaried job.
+- Each remote job says whether it can be done from outside the US: **Work from anywhere** (the posting or board says worldwide, anywhere, or a region like Latin America or the Caribbean), **US only** (it limits where you live to the US), or **Ask about working abroad** (it doesn't say). Being required to be allowed to work in the US is not counted as a limit. The "Work from abroad" filter uses this.
+- Spanish, Latin America, and the Caribbean count in the job's favor (`languages` in `data/profile.json`). Those jobs get a "Spanish a plus" tag and rank higher under "Best fit". A posting that asks for fluent Spanish gets a note to check the level.
 - Field work, habitat restoration, and species monitoring are called out under "Why it fits".
 - Each job shows days open. If the company gives no post date, it shows days since the check first saw it.
 - If a posting gives an application deadline, the job shows "Apply by" with days left, and jobs past their deadline are dropped. Most postings give no deadline, and those say so.

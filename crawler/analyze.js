@@ -26,13 +26,13 @@ const money = (n) => '$' + Math.round(n).toLocaleString('en-US');
 // ---------- Pay ----------
 export function parseSalary(text, structured) {
   if (structured && (structured.min || structured.max)) {
-    const unit = /hour/i.test(structured.interval || '') ? 'hour' : 'year';
+    const unit = /hour/i.test(structured.interval || '') ? 'hour' : /day|daily/i.test(structured.interval || '') ? 'day' : 'year';
     return fmtPay(structured.min || structured.max, structured.max || structured.min, unit);
   }
   const t = String(text || '');
   const num = String.raw`(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)`;
   const re = new RegExp(
-    String.raw`\$\s?${num}\s*([kK])?(?:\s*(?:-|–|—|to|and)\s*\$?\s?${num}\s*([kK])?)?(\s*(?:\/|per|an|a)\s*(?:hour|hr|year|yr|annum))?`, 'g');
+    String.raw`(?:\$|\bUSD ?)\s?${num}\s*([kK])?(?:\s*(?:-|–|—|to|and)\s*\$?\s?${num}\s*([kK])?)?(\s*(?:\/|per|an|a)\s*(?:hour|hr|day|year|yr|annum))?`, 'g');
   let best = null;
   for (const m of t.matchAll(re)) {
     const after = t.slice(m.index + m[0].length, m.index + m[0].length + 12);
@@ -44,7 +44,9 @@ export function parseSalary(text, structured) {
     const around = t.slice(Math.max(0, m.index - 90), m.index + m[0].length + 40);
     let unit = null;
     if (/hour|hr/i.test(m[5] || '')) unit = 'hour';
+    else if (/day/i.test(m[5] || '')) unit = 'day';
     else if (a >= 20000) unit = 'year';
+    else if (a >= 100 && a <= 3000 && /per day|a day|\/day|daily rate|day rate/i.test(around)) unit = 'day';
     else if (a >= 12 && a <= 400 && /hour|hourly|\/hr/i.test(around)) unit = 'hour';
     if (!unit) continue;
     if (b !== null && (b < a || b > a * 4)) b = null;
@@ -59,13 +61,13 @@ export function parseSalary(text, structured) {
 }
 
 function fmtPay(min, max, unit) {
-  const per = unit === 'hour' ? ' an hour' : '';
+  const per = unit === 'hour' ? ' an hour' : unit === 'day' ? ' a day' : '';
   const text = min === max ? money(min) + per : `${money(min)} to ${money(max)}${per}`;
   return { min, max, unit, text };
 }
 
 // ---------- Remote ----------
-const REMOTE_SIGNAL = /\b(fully|100%|completely) remote\b|remote[- ]first|\b(this|the) (is a |position is |role is )(fully )?remote|remote (position|role|opportunity)|work(ing)? remotely|work from home|telecommut|#LI-Remote/i;
+const REMOTE_SIGNAL = /\b(fully|100%|completely) remote\b|remote[- ]first|\b(this|the) (is a |position is |role is )(fully )?remote|remote (position|role|opportunity)|work(ing)? remotely|work from home|home[- ]based|telecommut|#LI-Remote/i;
 const RESTRICT = /must (currently )?(reside|live|be located|be based)|residents? of|classified as hybrid|(this|the) (position|role) is (a )?hybrid|days? (per|a|each) week (in|at) (the |our )?office|commuting distance|commutable distance|only (open|available) to candidates/i;
 const PREFER = /prefer[a-z]*[^.\n]{0,70}(located|location|based|candidates|proximity|near|area|office|time zone)|(candidates?|position|role)[^.\n]{0,40}(located|based) (in|near|within|out of)|ideal candidate will be[^.\n]{0,30}(located|based|within)|emphasis (in|on) [A-Z]|focus(ed)? on [^.\n]{0,30}(western|eastern|midwest|southwest|northeast|southeast|pacific)/i;
 
@@ -84,7 +86,7 @@ export function classifyRemote({ location, workplaceType, text }, profile, compa
   }
   const loc = String(location || '');
   const wt = String(workplaceType || '').toLowerCase();
-  const locRemote = /remote|work from home|virtual|telecommut/i.test(loc) || wt === 'remote';
+  const locRemote = /remote|work from home|home[- ]based|virtual|telecommut/i.test(loc) || wt === 'remote';
   if (!locRemote) {
     // Field and site work is welcome in two places: Central America and South Florida.
     const hit = (list) => (list || []).find((x) => new RegExp(`(^|[^a-z])${x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z]|$)`, 'i').test(loc));
@@ -111,6 +113,55 @@ export function classifyRemote({ location, workplaceType, text }, profile, compa
   if (soft) { if (level === 'full') level = 'preferred'; notes.push(clip(soft)); }
   return { ok: true, level, note: notes.join(' ') };
 }
+
+// ---------- Can the job be done from abroad? ----------
+// For living outside the US part of the year (for example on Barbados's Welcome Stamp) a remote job
+// has to let you work from another country. Answers:
+//   anywhere  the posting or board says work from anywhere, worldwide, or a region outside the US
+//   us-only   the posting limits where you live to the US (being allowed to work in the US is not a limit)
+//   ask       remote, but the posting doesn't say either way
+//   onsite    not a remote role
+const US = String.raw`(?:the )?(?:U\.?S\.?A?\.?|United States(?: of America)?|US|USA)`;
+const ANYWHERE_LOC = /anywhere|worldwide|world ?wide|global|international|all countries|any country|\blatam\b|latin america|south america|\bamericas\b|caribbean|barbados/i;
+const ANYWHERE_TEXT = new RegExp([
+  String.raw`work(ing)? from any(where| location| country)(?! (in|within|across) ${US})`,
+  String.raw`location[- ]independent`, String.raw`fully distributed`, String.raw`anywhere in the world`,
+  String.raw`(hire|hiring|recruit)[^.\n]{0,20}(globally|worldwide|internationally|in any country|anywhere in the world)`,
+  String.raw`from any country`, String.raw`no location restrictions?`, String.raw`digital nomad`, String.raw`remote[,:( -]+(worldwide|global|anywhere)`,
+  String.raw`(international|global) consultant[^.
+]{0,60}(home[- ]based|remote)`, String.raw`(open to|welcome) (applicants|candidates) (from )?(worldwide|anywhere|from all countries)`,
+].join('|'), 'i');
+const US_ONLY_TEXT = new RegExp([
+  String.raw`must (currently )?(reside|live|be located|be based|work) (in|within|from) ${US}`,
+  String.raw`(reside|located|based|living) (in|within) ${US} (only|is required)`,
+  String.raw`${US}[- ]based (candidates|applicants|employees|only|remote)`, String.raw`remote[,:( -]+(within|in) ${US}`,
+  String.raw`(open|available) (only )?to (candidates|applicants|residents) (who (live|reside) |located |based )?(in|of|within) ${US}`,
+  String.raw`(only|can only|currently only) (hire|employ) (in|employees in|people in) (${US}|the following states|certain states)`,
+  String.raw`(eligible|approved|registered) states`, String.raw`one of the following states`, String.raw`${US} only`, String.raw`within the (continental|contiguous|lower 48)`,
+  String.raw`not (able|eligible) to (work|be employed) (from|outside)`, String.raw`outside (of )?${US}[^.\n]{0,30}(not|cannot|can't|isn't) (eligible|permitted|allowed|considered)`,
+].join('|'), 'i');
+const US_ONLY_LOC = new RegExp(String.raw`^\s*(remote[\s,:()/–-]*)?(in |within )?(${US}|nationwide|[A-Z][a-z]+(?: [A-Z][a-z]+)?, ?[A-Z]{2}|[A-Z]{2})(\s*(only|remote))?[\s)]*(remote)?\s*$`, 'i');
+
+export function workAbroad({ location, text, anywhere }, remote) {
+  if (!['full', 'preferred', 'restricted'].includes(remote.level)) return { abroad: 'onsite', abroadNote: '' };
+  const loc = String(location || '').replace(/\b(remote|work from home)\b/gi, ' ').trim();
+  const usLine = sentences(text).find((x) => US_ONLY_TEXT.test(x));
+  if (usLine) return { abroad: 'us-only', abroadNote: clip(usLine, 160) };
+  if (anywhere === true) return { abroad: 'anywhere', abroadNote: 'The listing has no country limits.' };
+  if (anywhere === false) return { abroad: 'us-only', abroadNote: 'The listing limits it to certain countries.' };
+  const anyLine = sentences(text).find((x) => ANYWHERE_TEXT.test(x));
+  if (ANYWHERE_LOC.test(loc)) return { abroad: 'anywhere', abroadNote: `Listed as ${clip(String(location).trim(), 80)}.` };
+  if (anyLine) return { abroad: 'anywhere', abroadNote: clip(anyLine, 160) };
+  if (remote.level === 'restricted') return { abroad: 'us-only', abroadNote: 'Has a US location requirement.' };
+  if (loc && US_ONLY_LOC.test(String(location).trim())) return { abroad: 'us-only', abroadNote: `Listed as ${clip(String(location).trim(), 80)}.` };
+  return { abroad: 'ask', abroadNote: 'The posting does not say whether you can work from outside the US. Ask before you apply.' };
+}
+
+// ---------- Spanish ----------
+const SPANISH = /\bspanish\b|\bbilingual\b|\bespañol\b|\bespanol\b|\bcastellano\b|latin america|\blatam\b|central america|mesoamerica|\bguatemala|honduras|costa rica|panam[aá]\b|nicaragua|el salvador|\bbelize|colombia|ecuador|\bper[uú]\b|bolivia|(?<!new )mexico|méxico/i;
+const SPANISH_FLUENT = /(fluen(t|cy)|native|full professional|proficien(t|cy)|advanced)[^.\n]{0,40}(spanish|español)|(spanish|español)[^.\n]{0,30}(fluen(t|cy)|native|full professional|required)/i;
+// Spanish-language postings: titles and words used on Latin American job boards
+const SPANISH_POSTING = /\b(ambiental|biodiversidad|conservación|conservacion|vida silvestre|fauna|monitoreo|restauración|ecolog[ií]a|consultor[ií]a|consultor\/a|consultor\(a\)|términos de referencia|terminos de referencia)\b/i;
 
 // ---------- Application deadline ----------
 const MONTHS = 'january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sept|sep|oct|nov|dec';
@@ -143,12 +194,12 @@ function mk(year, month, day, now) {
 
 // ---------- Relevance ----------
 const TITLE_POINTS = [
-  [/wildlife|biolog|ecolog|species|avian|habitat|ornitholog/i, 5],
-  [/environment/i, 4],
+  [/wildlife|biolog|ecolog|species|avian|habitat|ornitholog|biodivers|vida silvestre|fauna/i, 5],
+  [/environment|ambiental|\besia\b|\beia\b|safeguard|salvaguarda/i, 4],
   [/permitting|\bnepa\b|siting|regulatory|natural resource/i, 4],
   [/\bgis\b|geospatial/i, 3],
-  [/restoration|monitor|\bfield\b/i, 3],
-  [/compliance|conservation|scien(ce|tist)|policy|wetland|stewardship/i, 2],
+  [/restoration|restauraci|monitor|\bfield\b|nature[- ]based|natural capital|protected area|[aá]reas? protegidas?/i, 3],
+  [/compliance|conserva(tion|ción|cion)|scien(ce|tist)|policy|wetland|stewardship|climate|sustainab|clima/i, 2],
 ];
 const TITLE_EXCLUDE = /data scien|software|develop(er|ment) (officer|director|manager|associate)|account(ant|ing|s)|financ|sales|recruit|attorney|counsel|\bintern\b|internship|technician|seasonal|electric|mechanic|superintendent|marketing|payroll|interconnection|health (and|&) safety|\behs\b|\bhse\b|communications|fundrais|giving|donor|educat|naturalist|\bcamp\b|facilit|groundskeep|maintenance|custodian|\bcook\b|cafe|visitor|membership|retail|store|right of way|land agent|\bit\b|security|human resources|\bhr\b|grant/i;
 
@@ -166,7 +217,9 @@ const FIT_TERMS = [
   ['field work', /field ?work|field (surveys?|monitoring|season|studies|data|sites?)|in the field/i],
   ['habitat restoration', /restoration|restor(e|ing) (rivers?|streams?|wetlands?|habitat)/i],
   ['species monitoring', /monitor(ing)? [^.\n]{0,40}(species|wildlife|birds?|turtles?|nest)|(species|wildlife|nest(ing)?|biological) monitoring/i],
-  ['Spanish', /\bspanish\b/i],
+  ['Spanish', /\bspanish\b|\bbilingual\b|español|espanol/i],
+  ['Latin America', /latin america|\blatam\b|central america|mesoamerica|guatemala|honduras|costa rica|nicaragua|el salvador|belize|colombia|ecuador|bolivia|(?<!new )mexico|méxico|\bperu\b/i],
+  ['Caribbean', /caribbean|barbados|jamaica|trinidad|bahamas|dominican republic|puerto rico|eastern caribbean|\boecs\b/i],
 ];
 
 export function relevance(title, text) {
@@ -201,8 +254,10 @@ export function findConcerns({ title, text, pay, employment, posted, remote }, c
   else if (pay.unit === 'year' && pay.max < floor) out.push(`Top of the range is under your ${money(floor)} floor.`);
   else if (pay.unit === 'year' && pay.min < floor) out.push(`Low end of the range is under your ${money(floor)} floor.`);
   if (employment === 'contract') {
+    const dayFloor = profile.contractMinHourly * 8;
     if (pay && pay.unit === 'hour' && pay.max < profile.contractMinHourly) out.push(`Contract rate is under your ${money(profile.contractMinHourly)} an hour floor.`);
-    else if (!pay || pay.unit !== 'hour') out.push(`Contract role. You need about ${money(profile.contractMinHourly)} an hour or more to cover benefits and taxes.`);
+    else if (pay && pay.unit === 'day' && pay.max < dayFloor) out.push(`Day rate is under about ${money(dayFloor)} a day, your ${money(profile.contractMinHourly)} an hour floor over 8 hours.`);
+    else if (!pay || pay.unit === 'year') out.push(`Contract or consulting work. You need about ${money(profile.contractMinHourly)} an hour or more to cover benefits and taxes.`);
   }
 
   if (remote.level === 'restricted') out.push('Remote with a location requirement. Check that Florida qualifies.');
@@ -219,7 +274,8 @@ export function findConcerns({ title, text, pay, employment, posted, remote }, c
   if (/(professional engineer|\bP\.?E\.? license|\bPWS\b|\bPMP\b)[^.\n]{0,40}required/i.test(text || '')) out.push('A license or certification is listed as required.');
   if (/oil (and|&) gas|pipeline|natural gas|\bLNG\b|petroleum/i.test(text || '')) out.push('Posting mentions oil, gas, or pipeline work.');
   if (company.focus === 'mixed') out.push('Company or its parent has business outside clean energy. Check against your no fossil fuels rule.');
-  if (company.type === 'consulting') out.push('Consulting firm, so expect billable hours and mixed clients.');
+  if (company.type === 'consulting' && employment !== 'contract') out.push('Consulting firm, so expect billable hours and mixed clients.');
+  if (SPANISH_FLUENT.test(text || '')) out.push('Asks for fluent or advanced Spanish. Check the level against yours.');
   if (company.board) out.push(`Found on ${company.board}, not on the company's own site. Confirm it is still open there.`);
   if (company.board && company.flagged) out.push('The company name suggests oil, gas, coal, or mining. Check it against your no fossil fuels rule.');
 
@@ -229,6 +285,14 @@ export function findConcerns({ title, text, pay, employment, posted, remote }, c
   }
   return out;
 }
+
+// ---------- Contract and consulting gigs ----------
+// A title like "Senior Consultant" at a consulting firm is usually a salaried job, so the title alone
+// only counts when it says consultancy, freelance, contract, or 1099.
+const GIG_TITLE = /\b1099\b|consultancy|consultor[ií]a|consultor\(?a\)?\b|freelance|independent consultant|individual consultant|national consultant|international consultant|\bcontract(or)?\b|short[- ]term|\bstc\b|\bpart[- ]time consultant/i;
+const GIG_COMMITMENT = /contract|freelance|temporary|consultan|1099/i;
+const GIG_TEXT = /\b1099\b|independent contractor|terms of reference|t[ée]rminos de referencia|consultancy (period|duration|fee)|duration of (the )?(assignment|consultancy|contract)|(level of effort|loe)[^.\n]{0,30}days|\d+ (working |work )?days (of work|over|within|spread)|deliverables? (and|&) (timeline|payment)|daily (rate|fee)|day rate|per (diem|day) fee|lump[- ]sum/i;
+export const isGig = (raw, text) => GIG_TITLE.test(raw.title || '') || GIG_COMMITMENT.test(raw.commitment || '') || raw.gig === true || GIG_TEXT.test(String(text || '').slice(0, 20000));
 
 // ---------- One posting in, one row out ----------
 export function analyzeJob(raw, company, profile, now = new Date()) {
@@ -240,20 +304,25 @@ export function analyzeJob(raw, company, profile, now = new Date()) {
   if (!(company.board ? rel.titleScore >= 3 : rel.ok)) return { skip: 'not a match for the role keywords' };
   const remote = classifyRemote({ location: raw.location, workplaceType: raw.workplaceType, text }, profile, company);
   if (!remote.ok) return { skip: remote.why };
-  const employment = /\b1099\b|independent contractor|\bcontract\b/i.test(`${raw.title} ${raw.commitment || ''}`) ||
-    /\b1099\b|independent contractor/i.test(text) ? 'contract' : 'employee';
+  const employment = isGig(raw, text) ? 'contract' : 'employee';
   const pay = parseSalary(text, raw.salary);
   // A listed range has to reach the floor. One that tops out below it is dropped. Postings with no pay listed are kept.
   if (pay && pay.unit === 'year' && pay.max < payFloor(remote, profile)) return { skip: 'listed pay never reaches the floor' };
+  if (pay && pay.unit === 'hour' && pay.max < profile.contractMinHourly * 0.6) return { skip: 'listed pay never reaches the floor' };
   const posted = raw.posted && !isNaN(new Date(raw.posted)) ? new Date(raw.posted).toISOString().slice(0, 10) : null;
   const due = raw.closes && !isNaN(new Date(raw.closes)) ? { closes: new Date(raw.closes).toISOString().slice(0, 10), closesNote: null } : parseDeadline(text, now);
   if (due.closes && new Date(due.closes) < new Date(now.getTime() - 864e5)) return { skip: 'application deadline has passed' };
-  const concerns = findConcerns({ title: raw.title, text, pay, employment, posted, remote }, company, profile, now);
+  const abroad = workAbroad({ location: raw.location, text, anywhere: raw.anywhere }, remote);
+  const concerns = findConcerns({ title: raw.title, text, pay, employment, posted, remote: abroad.abroad === 'anywhere' ? { ...remote, level: 'full' } : remote }, company, profile, now);
+  // Spanish, Latin America, and the Caribbean count in his favor.
+  const spanish = (profile.languages || []).some((l) => /spanish/i.test(l)) && (SPANISH.test(`${raw.title} ${raw.location || ''} ${text}`) || SPANISH_POSTING.test(`${raw.title} ${text.slice(0, 3000)}`));
+  const fit = spanish && !rel.fit.includes('Spanish') && SPANISH_POSTING.test(`${raw.title} ${text.slice(0, 3000)}`) ? [...rel.fit, 'Spanish'] : rel.fit;
   return {
     job: {
       id: `${company.id}:${raw.id}`, companyId: company.id, title: String(raw.title).trim().slice(0, 200), url: String(raw.url).slice(0, 600),
       posted, closes: due.closes, closesNote: due.closesNote, pay, employment, remote: { level: remote.level, note: remote.note },
-      fit: rel.fit, concerns, score: rel.score, verified: true,
+      abroad: abroad.abroad, abroadNote: abroad.abroadNote, spanish,
+      fit, concerns, score: rel.score + (spanish ? 3 : 0) + (abroad.abroad === 'anywhere' ? 2 : 0), verified: true,
       jd: clip(text, 6000),
       ...(company.board ? { source: 'board', board: company.board } : {}),
     },

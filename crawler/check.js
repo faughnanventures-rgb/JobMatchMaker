@@ -58,7 +58,7 @@ export async function runCheck({ companies, profile, prev, cache, fetchJobs, boa
     if (b.off) { boardHealth.push({ name: b.name, ok: true, off: b.off }); continue; }
     const mine = before.filter((j) => j.board === b.name);
     try {
-      const raw = await b.read(profile, env);
+      const raw = await b.read(profile, env, pause);
       const seen = new Set();
       const dropped = {};
       let matched = 0;

@@ -2,10 +2,13 @@ name: Check job sites
 
 on:
   schedule:
-    # Every day at 11:00 in the morning, Eastern time. GitHub schedules run on UTC, so there is one
-    # entry for daylight time and one for standard time, and the first step skips the wrong one.
-    - cron: '0 15 * * *'
-    - cron: '0 16 * * *'
+    # Once a day, from 11 in the morning Eastern time. GitHub often starts scheduled runs hours late,
+    # so there are several tries through the day, and each one skips itself once today's check is done.
+    - cron: '7 15 * * *'
+    - cron: '7 16 * * *'
+    - cron: '7 17 * * *'
+    - cron: '7 19 * * *'
+    - cron: '7 22 * * *'
   workflow_dispatch:          # the dashboard's "Check for new jobs now" button, or "Run workflow" by hand
   push:
     # Uploading a new job-watch zip, this file, or an edited settings file starts a run.
@@ -28,15 +31,21 @@ jobs:
       OWNER_ID: ${{ github.repository_owner_id }}
       EVENT: ${{ github.event_name }}
     steps:
-      - name: Scheduled runs only go ahead at 11 in the morning, Eastern time
+      - uses: actions/checkout@v5   # published by GitHub; pin to a commit SHA if you want it frozen
+      - name: Scheduled runs go ahead once a day, from 11 in the morning Eastern time
         id: clock
         run: |
-          if [ "$EVENT" = "schedule" ] && [ "$(TZ=America/New_York date +%H)" != "11" ]; then
-            echo "Not 11 in the morning Eastern. Skipping this one."
+          if [ "$EVENT" != "schedule" ]; then exit 0; fi
+          HOUR=$(TZ=America/New_York date +%-H)
+          TODAY=$(TZ=America/New_York date +%F)
+          LAST=$(node -e 'try { const d = new Date(require("./public/data/jobs.json").generatedAt); console.log(d.toLocaleDateString("en-CA", { timeZone: "America/New_York" })); } catch { console.log("never"); }')
+          if [ "$HOUR" -lt 11 ]; then
+            echo "Before 11 in the morning Eastern. Skipping this one."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          elif [ "$LAST" = "$TODAY" ]; then
+            echo "Today's check already ran. Skipping this one."
             echo "skip=true" >> "$GITHUB_OUTPUT"
           fi
-      - uses: actions/checkout@v5   # published by GitHub; pin to a commit SHA if you want it frozen
-        if: steps.clock.outputs.skip != 'true'
       - name: Set who the commits are from
         if: steps.clock.outputs.skip != 'true'
         run: |
@@ -79,6 +88,7 @@ jobs:
           ADZUNA_APP_KEY: ${{ secrets.ADZUNA_APP_KEY }}
           USAJOBS_KEY: ${{ secrets.USAJOBS_KEY }}
           USAJOBS_EMAIL: ${{ secrets.USAJOBS_EMAIL }}
+          RELIEFWEB_APPNAME: ${{ secrets.RELIEFWEB_APPNAME }}
         run: node crawler/run.js
       - name: Save results
         if: steps.clock.outputs.skip != 'true'
