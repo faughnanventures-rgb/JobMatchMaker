@@ -299,5 +299,14 @@ assert.equal(needsCredential('Freelance Writer', 'What you will do: write about 
   const lic = analyzeJob({ id: 'n1', title: 'Compliance Program Manager', url: 'https://example.com/n1', location: 'Anywhere in the world', anywhere: true, salary: '$120,000 - $140,000', text: 'Remote, worldwide. Must hold an active RN license.' }, { id: 'b', name: 'Board', board: 'Remotive' }, profile);
   assert.ok(lic.skip && /license/.test(lic.skip), 'licensed other role is skipped');
 }
+// He has a master's in environmental studies, so only a required master's in an unrelated field rules a role out.
+assert.equal(needsCredential('Program Manager', 'Requirements: MBA required.'), true);
+assert.equal(needsCredential('Program Manager', "A Master's in Public Health is required."), true);
+assert.equal(needsCredential('Research Analyst', 'Must have an MSW.'), true);
+assert.equal(needsCredential('Program Manager', 'MBA or related master\'s degree required.'), false);
+assert.equal(needsCredential('Program Manager', 'MBA preferred.'), false);
+assert.equal(needsCredential('Research Analyst', "Master's degree in environmental science or a related field required."), false);
+assert.equal(needsCredential('Research Analyst', "A master's degree is required."), false);
+assert.equal(needsCredential('MBA Associate, Strategy', ''), true);
 console.log('Other role checks passed.');
 
