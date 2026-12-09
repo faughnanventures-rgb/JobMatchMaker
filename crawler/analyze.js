@@ -258,9 +258,22 @@ const CREDENTIAL_REQUIRED = new RegExp([
   String.raw`\b(required|must (have|hold|possess|be)|mandatory)[^.\n]{0,60}\b(md|rn|pharmd|jd|cpa|cfa|dvm|pa-c|ph\.?\s?d|doctorate|doctoral degree|medical degree|law degree|nursing degree|teaching (certificate|credential|license))\b`,
   String.raw`\b(ph\.?\s?d|doctorate|doctoral degree|medical degree|law degree|nursing degree)\b[^.\n]{0,40}\b(required|is a must|mandatory)`,
 ].join('|'), 'i');
-// True when a role outside his field needs a license, certification or special degree.
+// He has a master's in environmental studies. A master's in that or a related field, or any master's, is fine.
+// A required master's in an unrelated field (an MBA, MSW, MPH and the like) is not.
+const OTHER_MASTERS = String.raw`(mba|msw|mph|msn|mfa|m\.?\s?ed|mpp|llm|m\.?\s?acc|(master'?s?|ms|m\.?\s?s\.?|msc|m\.?\s?a\.?)( degree)? (of|in) (business|finance|accounting|social work|public health|nursing|education|computer science|data science|statistics|economics|engineering|law|psychology|fine arts|information))`;
+const UNRELATED_MASTERS = new RegExp([
+  String.raw`\b${OTHER_MASTERS}\b[^.\n]{0,40}\b(required|is a must|mandatory)`,
+  String.raw`\b(required|must (have|hold|possess)|mandatory)[^.\n]{0,60}\b${OTHER_MASTERS}\b`,
+].join('|'), 'i');
+const OR_RELATED = /\bor (a |an )?(related|equivalent|similar|comparable|other)\b|\bpreferred\b|\ba plus\b|\bnice to have\b/i;
+function needsOtherMasters(text) {
+  const t = String(text || '').slice(0, 20000);
+  // Look at each sentence on its own, so an "or related field" elsewhere doesn't excuse a hard requirement.
+  return t.split(/[.\n]/).some((s) => UNRELATED_MASTERS.test(s) && !OR_RELATED.test(s));
+}
+// True when a role outside his field needs a license, certification or special degree he doesn't have.
 export function needsCredential(title, text = '') {
-  return LICENSED_TITLE.test(String(title || '')) || CREDENTIAL_REQUIRED.test(String(text || '').slice(0, 20000));
+  return LICENSED_TITLE.test(String(title || '')) || /\bmba\b/i.test(String(title || '')) || CREDENTIAL_REQUIRED.test(String(text || '').slice(0, 20000)) || needsOtherMasters(text);
 }
 export function otherRole(title) {
   const t = String(title || '');
