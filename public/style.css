@@ -87,6 +87,7 @@ input[type="checkbox"] { width: 24px; height: 24px; accent-color: var(--water); 
   grid-template-columns: 136px minmax(130px, 1fr) minmax(170px, 1.35fr) 122px minmax(150px, 1.2fr) minmax(120px, 0.9fr) minmax(190px, 1.6fr) 160px;
 }
 .sheet-head { font: 500 1.02rem/1.2 var(--head); color: var(--ink-soft); padding: 8px 10px 6px 16px; background: var(--paper-2); }
+.sheet-head[hidden] { display: none; }
 .row { position: relative; padding: 14px 10px 14px 16px; border-bottom: 1px solid var(--rule); font-size: 0.92rem; }
 .row > div, .c-actions > * { min-width: 0; }
 .row.is-new::before {
