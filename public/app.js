@@ -176,8 +176,8 @@
     const level = Object.hasOwn(LEVEL, j.remote?.level) ? j.remote.level : 'full', ab = abroadOf(j);
     const tags = [j.employment === 'contract' ? '<span class="tag gig">Gig</span>' : '', j.spanish ? '<span class="tag es">Spanish a plus</span>' : '', fresh ? '<span class="newtag">New</span>' : ''].filter(Boolean).join(' ');
     return `<tr class="tsum${fresh ? ' is-new' : ''}">
-      <th scope="row"><a href="${esc(safeUrl(j.url))}" target="_blank" rel="noopener noreferrer">${esc(j.title)}<span class="sr"> (opens the posting in a new tab)</span></a>${tags ? `<span class="ttags">${tags}</span>` : ''}</th>
-      <td>${esc(c.name)}</td>
+      <th scope="row"><a href="${esc(safeUrl(j.url))}" target="_blank" rel="noopener noreferrer">${esc(j.title)}<span class="sr"> (opens the posting in a new tab)</span></a><span class="tco">${esc(c.name)}</span>${tags ? `<span class="ttags">${tags}</span>` : ''}</th>
+      <td class="t-co">${esc(c.name)}</td>
       <td>${j.pay?.text ? esc(j.pay.text) : '<span class="sub">Not listed</span>'}</td>
       <td>${ABROAD[ab] ? `<span class="abroad ab-${ab}">${esc(ABROAD[ab])}</span>` : esc(LEVEL[level])}</td>
       <td class="t-hide">${ageHtml(j)}</td>
@@ -246,7 +246,7 @@
     $('sheetHead').hidden = table || !shown.length;
     $('rows').innerHTML = !shown.length ? `<p class="empty">${counts[tab] ? 'No jobs match these filters. Clear a filter to see more.' : EMPTY[tab]}</p>`
       : table ? `<div class="tablewrap"><table class="jt"><caption class="sr">Jobs. Use Details on a row to see everything about that job.</caption>
-        <thead><tr><th scope="col">Job</th><th scope="col">Company</th><th scope="col">Pay</th><th scope="col">Where</th><th scope="col" class="t-hide">Open</th><th scope="col" class="t-hide">Status</th><th scope="col"><span class="sr">Details</span></th></tr></thead>
+        <thead><tr><th scope="col">Job</th><th scope="col" class="t-co">Company</th><th scope="col">Pay</th><th scope="col">Where</th><th scope="col" class="t-hide">Open</th><th scope="col" class="t-hide">Status</th><th scope="col"><span class="sr">Details</span></th></tr></thead>
         <tbody>${shown.map(tableRow).join('')}</tbody></table></div>`
       : shown.map(rowHtml).join('');
   }
