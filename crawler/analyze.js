@@ -246,9 +246,25 @@ const OTHER_ROLES = [
   ['Spanish and bilingual', /\bspanish\b|\bbilingual\b|\bespañol\b/i],
 ];
 const OTHER_EXCLUDE = /software|developer|\bengineer|devops|front[- ]?end|back[- ]?end|full[- ]?stack|\bnurs|physician|doctor|therap|clinical|pharma|medical|dental|attorney|lawyer|paralegal|counsel|accountant|accounting|bookkeep|\bcpa\b|\btax\b|sales|business development|\bsdr\b|\bbdr\b|recruit|designer|\bux\b|\bui\b|marketing|\bseo\b|social media|teacher|(?<!ai )tutor|\bintern\b|internship|driver|warehouse|call cent|customer (service|support)|support (agent|specialist|representative)|data entry|virtual assistant|executive assistant|transcri|salesforce|\bsap\b|workday|netsuite|oracle|servicenow|\berp\b|\bcrm\b|\bjunior\b|\bentry[- ]level\b/i;
+// Work that needs a license, certification or special degree he doesn't have. Checked on the title,
+// and on the description for other roles only. His own field (environmental science) is judged elsewhere.
+const LICENSED_TITLE = /\b(rn|lpn|lvn|cna|md|pa-c|pharmd|dds|dvm|jd|llm|cpa|cfa|cfp|aprn|lcsw|lmft|lpc|bcba)\b|\bph\.?\s?d|doctor(al|ate)|health|patient|pharmac|veterinar|psycholog|psychiatr|counsel+or|social work|dietitian|nutritionist|radiolog|surg|dentist|optomet|physio|midwife|paramedic|\bemt\b|caregiver|licensed|certified|legal|\blaw\b|actuar|architect|surveyor|electrician|plumb|hvac|pilot|real estate|insurance (agent|broker|producer)|financial (advisor|adviser|planner)|wealth|investment advis|underwrit|auditor|teach|instructor|professor|lecturer|translator|interpreter/i;
+const CREDENTIAL_REQUIRED = new RegExp([
+  String.raw`\b(active|current|valid|unrestricted|unencumbered)\s+(state\s+)?(rn|lpn|nursing|medical|pharmacy|law|bar|cpa|teaching|professional|clinical)?\s*licen[cs]e`,
+  String.raw`\blicen[cs](ed|ure)\s+(as\s+an?\s+|in\s+)?(registered nurse|rn|nurse|physician|pharmacist|attorney|lawyer|cpa|accountant|teacher|therapist|counsel+or|social worker|professional engineer|engineer|psychologist|dietitian|veterinarian|architect)`,
+  String.raw`\b(admitted to|member of|good standing (with|in)) (the|a|any) (state )?bar\b|\bbar admission`,
+  String.raw`\bboard[- ]certifi(ed|cation)`,
+  String.raw`\b(md|rn|pharmd|jd|cpa|cfa|dvm|pa-c)\b[^.\n]{0,40}\b(required|must|mandatory)`,
+  String.raw`\b(required|must (have|hold|possess|be)|mandatory)[^.\n]{0,60}\b(md|rn|pharmd|jd|cpa|cfa|dvm|pa-c|ph\.?\s?d|doctorate|doctoral degree|medical degree|law degree|nursing degree|teaching (certificate|credential|license))\b`,
+  String.raw`\b(ph\.?\s?d|doctorate|doctoral degree|medical degree|law degree|nursing degree)\b[^.\n]{0,40}\b(required|is a must|mandatory)`,
+].join('|'), 'i');
+// True when a role outside his field needs a license, certification or special degree.
+export function needsCredential(title, text = '') {
+  return LICENSED_TITLE.test(String(title || '')) || CREDENTIAL_REQUIRED.test(String(text || '').slice(0, 20000));
+}
 export function otherRole(title) {
   const t = String(title || '');
-  if (OTHER_EXCLUDE.test(t)) return null;
+  if (OTHER_EXCLUDE.test(t) || LICENSED_TITLE.test(t)) return null;
   const hit = OTHER_ROLES.find(([, re]) => re.test(t));
   return hit ? hit[0] : null;
 }
@@ -328,6 +344,7 @@ export function analyzeJob(raw, company, profile, now = new Date()) {
   const inField = company.board ? rel.titleScore >= 3 : rel.ok;
   const role = inField ? null : otherRole(raw.title);
   if (!inField && !role) return { skip: 'not a match for the role keywords' };
+  if (role && needsCredential(raw.title, text)) return { skip: 'other role that needs a license, certification or special degree' };
   const remote = classifyRemote({ location: raw.location, workplaceType: raw.workplaceType, text }, profile, company);
   if (!remote.ok) return { skip: remote.why };
   const employment = isGig(raw, text) ? 'contract' : 'employee';

@@ -1,6 +1,6 @@
 // Quick checks for the matching rules. Run with: npm test
 import assert from 'node:assert/strict';
-import { analyzeJob, otherRole, parseSalary, classifyRemote, relevance, htmlToText, parseDeadline, workAbroad, isGig } from '../crawler/analyze.js';
+import { analyzeJob, otherRole, needsCredential, parseSalary, classifyRemote, relevance, htmlToText, parseDeadline, workAbroad, isGig } from '../crawler/analyze.js';
 import { detect, fetchCompanyJobs, safeTarget, get, unsupported, candidateLinks, linkJobs } from '../crawler/adapters.js';
 import { runCheck } from '../crawler/check.js';
 
@@ -282,5 +282,22 @@ assert.ok(pm({}).skip, 'other role with no pay is dropped');
 assert.ok(pm({ salary: { min: 50000, max: 70000, interval: 'year' } }).skip, 'other role under the floor is dropped');
 assert.ok(pm({ anywhere: false, location: 'Remote (United States)', salary: { min: 90000, max: 120000, interval: 'year' } }).skip, 'other role limited to the US is dropped');
 assert.equal(analyzeJob({ id: 'wb', title: 'Wildlife Biologist', url: 'https://x/wb', location: 'Remote', anywhere: true, text: 'wildlife surveys' }, brd, profile, now).job.field, 'environmental');
+// Other roles that need a license, certification or special degree are left out.
+assert.equal(otherRole('Remote Nurse Case Manager'), null);
+assert.equal(otherRole('Licensed Clinical Social Worker'), null);
+assert.equal(otherRole('Healthcare Program Manager'), null);
+assert.equal(otherRole('Senior Legal Writer'), null);
+assert.equal(otherRole('Biology Research Lead (PhD)'), null);
+assert.equal(otherRole('Certified Financial Planner Advisor'), null);
+assert.equal(otherRole('AI Trainer (Life Sciences)'), 'AI training and expert review');
+assert.equal(needsCredential('Compliance Analyst', 'Requirements: an active RN license is required.'), true);
+assert.equal(needsCredential('Program Manager', 'Must be admitted to the state bar.'), true);
+assert.equal(needsCredential('Research Analyst', 'A PhD in chemistry is required.'), true);
+assert.equal(needsCredential('Compliance Analyst', 'Bachelor degree preferred. CPA a plus.'), false);
+assert.equal(needsCredential('Freelance Writer', 'What you will do: write about clean energy.'), false);
+{
+  const lic = analyzeJob({ id: 'n1', title: 'Compliance Program Manager', url: 'https://example.com/n1', location: 'Anywhere in the world', anywhere: true, salary: '$120,000 - $140,000', text: 'Remote, worldwide. Must hold an active RN license.' }, { id: 'b', name: 'Board', board: 'Remotive' }, profile);
+  assert.ok(lic.skip && /license/.test(lic.skip), 'licensed other role is skipped');
+}
 console.log('Other role checks passed.');
 
