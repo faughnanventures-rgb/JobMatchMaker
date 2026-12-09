@@ -56,7 +56,12 @@ button, select, input, textarea { font: inherit; color: inherit; }
 .jt tr.is-new > th { box-shadow: inset 5px 0 0 var(--flag); padding-left: 14px; }
 .jt .tdetail > td { padding: 0; background: var(--paper-2); }
 .jt .tdetail .row { border-bottom: 0; }
-@media (max-width: 760px) { .jt .t-hide { display: none; } }
+.jt .tco { display: none; }
+@media (max-width: 760px) {
+  .jt .t-hide, .jt .t-co { display: none; }
+  .jt .tco { display: block; font-weight: 400; color: var(--ink-soft); margin-top: 2px; }
+  .jt th, .jt td { padding: 10px 6px; }
+}
 .searching #runMsg { font-weight: 600; color: var(--ink); }
 .searching #runMsg::before { content: ""; display: inline-block; width: 0.9em; height: 0.9em; margin-right: 8px; vertical-align: -0.1em; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin 0.9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
