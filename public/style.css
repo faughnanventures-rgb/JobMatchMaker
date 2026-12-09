@@ -60,7 +60,10 @@ button, select, input, textarea { font: inherit; color: inherit; }
 @media (max-width: 760px) {
   .jt .t-hide, .jt .t-co { display: none; }
   .jt .tco { display: block; font-weight: 400; color: var(--ink-soft); margin-top: 2px; }
-  .jt th, .jt td { padding: 10px 6px; }
+  .jt th, .jt td { padding: 10px 5px; }
+  .jt { font-size: 0.88rem; }
+  .jt .tsum > td:last-child { padding-right: 0; }
+  .jt .tsum > td:last-child > .btn { padding: 6px 8px; font-size: 0.85rem; min-height: 32px; }
 }
 .searching #runMsg { font-weight: 600; color: var(--ink); }
 .searching #runMsg::before { content: ""; display: inline-block; width: 0.9em; height: 0.9em; margin-right: 8px; vertical-align: -0.1em; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin 0.9s linear infinite; }
