@@ -95,5 +95,57 @@
   "tenant": "RAI1015FORES",
   "board": "7a1c3d86-f0fa-4e0e-a501-dcfedd4f7d8c",
   "from": "https://www.rainforest-alliance.org/careers/"
+ },
+ "174-power-global": {
+  "ats": "greenhouse",
+  "token": "hanwharenewables",
+  "from": "https://hanwharenewables.com/careers/"
+ },
+ "longroad-energy": {
+  "ats": "paylocity",
+  "token": "c5e83770-485a-47a0-8c36-e90052697f24",
+  "from": "https://recruiting.paylocity.com/Recruiting/Jobs/All/c5e83770-485a-47a0-8c36-e90052697f24"
+ },
+ "apex-clean-energy": {
+  "ats": "smartrecruiters",
+  "token": "ApexCleanEnergy",
+  "from": "https://careers.smartrecruiters.com/ApexCleanEnergy"
+ },
+ "scout-clean-energy": {
+  "ats": "workable",
+  "token": "scout-clean-energy",
+  "from": "https://apply.workable.com/scout-clean-energy/"
+ },
+ "primergy": {
+  "ats": "teamtailor",
+  "host": "primergy.na.teamtailor.com",
+  "from": "https://primergy.na.teamtailor.com/jobs"
+ },
+ "treaty-oak": {
+  "ats": "teamtailor",
+  "host": "treatyoakcleanenergy.teamtailor.com",
+  "from": "https://treatyoakcleanenergy.teamtailor.com/jobs"
+ },
+ "pivot-energy": {
+  "ats": "lever",
+  "token": "pivotenergy",
+  "from": "https://jobs.lever.co/pivotenergy"
+ },
+ "intersect-power": {
+  "ats": "lever",
+  "token": "intersect",
+  "from": "https://jobs.lever.co/intersect"
+ },
+ "tnc": {
+  "ats": "workday",
+  "host": "nature.wd108.myworkdayjobs.com",
+  "tenant": "nature",
+  "site": "ExternalCareers",
+  "from": "https://careers.tnc.org/us/en/search-results"
+ },
+ "dudek": {
+  "ats": "jazzhr",
+  "token": "dudek",
+  "from": "https://dudek.applytojob.com/apply"
  }
 }
