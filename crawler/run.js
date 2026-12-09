@@ -1,4 +1,4 @@
-// Twice-weekly check. Reads every company's own job board, keeps the matches,
+// Daily check. Reads every company's own job board, keeps the matches,
 // and writes public/data/jobs.json for the dashboard.
 import { readFile, writeFile } from 'node:fs/promises';
 import { fetchCompanyJobs } from './adapters.js';

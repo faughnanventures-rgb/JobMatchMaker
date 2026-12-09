@@ -89,8 +89,9 @@
    "region": "US",
    "hq": "Boston, MA",
    "about": "Develops, owns, and operates wind, solar, and storage projects.",
-   "careers": "https://www.longroadenergy.com/careers/",
-   "ats": "auto"
+   "careers": "https://recruiting.paylocity.com/Recruiting/Jobs/All/c5e83770-485a-47a0-8c36-e90052697f24",
+   "ats": "paylocity",
+   "token": "c5e83770-485a-47a0-8c36-e90052697f24"
   },
   {
    "id": "pattern-energy",
@@ -111,8 +112,9 @@
    "region": "US",
    "hq": "Charlottesville, VA",
    "about": "Develops, builds, and operates utility-scale wind, solar, and storage.",
-   "careers": "https://www.apexcleanenergy.com/careers/",
-   "ats": "auto"
+   "careers": "https://careers.smartrecruiters.com/ApexCleanEnergy",
+   "ats": "smartrecruiters",
+   "token": "ApexCleanEnergy"
   },
   {
    "id": "scout-clean-energy",
@@ -122,8 +124,9 @@
    "region": "US",
    "hq": "Boulder, CO",
    "about": "Develops, owns, and operates wind, solar, and storage projects.",
-   "careers": "https://scoutcleanenergy.com/careers/",
-   "ats": "auto"
+   "careers": "https://apply.workable.com/scout-clean-energy/",
+   "ats": "workable",
+   "token": "scout-clean-energy"
   },
   {
    "id": "leeward",
@@ -133,7 +136,7 @@
    "region": "US",
    "hq": "Dallas, TX",
    "about": "Owns and operates wind, solar, and storage projects across the US.",
-   "careers": "https://www.leewardenergy.com/careers/",
+   "careers": "https://leewardenergy.com/careers",
    "ats": "auto"
   },
   {
@@ -166,7 +169,7 @@
    "region": "US",
    "hq": "Boston, MA",
    "about": "Develops, owns, and operates wind, solar, and storage projects.",
-   "careers": "https://www.swiftcurrentenergy.com/careers",
+   "careers": "https://swiftcurrentenergy.com/careers/",
    "ats": "auto"
   },
   {
@@ -177,7 +180,7 @@
    "region": "US",
    "hq": "Austin, TX",
    "about": "Develops utility-scale solar and storage projects.",
-   "careers": "https://www.treatyoakcleanenergy.com/careers",
+   "careers": "https://treatyoakcleanenergy.teamtailor.com/jobs",
    "ats": "auto"
   },
   {
@@ -199,8 +202,9 @@
    "region": "US",
    "hq": "Denver, CO",
    "about": "Develops community and commercial solar and storage.",
-   "careers": "https://www.pivotenergy.net/careers",
-   "ats": "auto"
+   "careers": "https://jobs.lever.co/pivotenergy",
+   "ats": "lever",
+   "token": "pivotenergy"
   },
   {
    "id": "new-leaf-energy",
@@ -220,7 +224,7 @@
    "focus": "renewable",
    "region": "US",
    "about": "Develops hybrid solar, wind, and storage power projects.",
-   "careers": "https://brightnightpower.com/careers/",
+   "careers": "https://brightnightpower.com/about-us/careers",
    "ats": "auto"
   },
   {
@@ -230,8 +234,9 @@
    "focus": "renewable",
    "region": "US",
    "about": "Develops large solar and storage projects, often paired with big electricity users.",
-   "careers": "https://intersectpower.com/careers/",
-   "ats": "auto"
+   "careers": "https://jobs.lever.co/intersectpower",
+   "ats": "lever",
+   "token": "intersectpower"
   },
   {
    "id": "clearway",
@@ -252,7 +257,7 @@
    "region": "US",
    "hq": "San Antonio, TX",
    "about": "Software that screens land for environmental and permitting risk, used mostly by renewable energy developers.",
-   "careers": "https://www.transect.com/careers",
+   "careers": "https://www.transect.com/company/culture-and-careers/",
    "ats": "auto"
   },
   {
@@ -299,7 +304,7 @@
    "region": "US",
    "hq": "Arlington, VA",
    "about": "Global conservation nonprofit that protects land and water, with a program on siting renewable energy in low-impact places.",
-   "careers": "https://www.nature.org/en-us/about-us/careers/",
+   "careers": "https://careers.tnc.org/us/en/search-results",
    "ats": "auto"
   },
   {
@@ -364,8 +369,9 @@
    "region": "US",
    "hq": "New York, NY",
    "about": "Environmental nonprofit that works on climate, energy, and ecosystems using science and economics.",
-   "careers": "https://www.edf.org/jobs",
-   "ats": "auto"
+   "careers": "https://careers-edf.icims.com/jobs/search",
+   "ats": "icims",
+   "host": "careers-edf.icims.com"
   },
   {
    "id": "mass-audubon",
@@ -422,7 +428,7 @@
    "region": "US",
    "hq": "Encinitas, CA",
    "about": "Environmental and engineering consulting firm with an energy development and permitting practice.",
-   "careers": "https://dudek.com/careers/",
+   "careers": "https://dudek.applytojob.com/apply",
    "ats": "auto"
   },
   {
@@ -488,8 +494,9 @@
    "region": "US",
    "hq": "New York, NY",
    "about": "Global conservation group with field programs across Mesoamerica, including Belize, Guatemala, Honduras, and Nicaragua.",
-   "careers": "https://www.wcs.org/about-us/careers",
-   "ats": "auto"
+   "careers": "https://sjobs.brassring.com/TGnewUI/Search/Home/Home?partnerid=25965&siteid=5168",
+   "ats": "auto",
+   "skip": "Uses BrassRing, which this check cannot read. Check it by hand."
   },
   {
    "id": "osa-conservation",
@@ -531,7 +538,7 @@
    "region": "US",
    "hq": "Palmetto Bay, FL",
    "about": "South Florida nonprofit focused on restoring the Everglades through science, advocacy, and education.",
-   "careers": "https://www.evergladesfoundation.org/careers",
+   "careers": "https://www.evergladesfoundation.org/opportunities/careers",
    "ats": "auto"
   },
   {
@@ -553,8 +560,9 @@
    "region": "US",
    "hq": "West Palm Beach, FL",
    "about": "State agency that manages water and leads Everglades restoration projects across South Florida.",
-   "careers": "https://www.sfwmd.gov/careers",
-   "ats": "auto"
+   "careers": "https://sjobs.brassring.com/TGnewUI/Search/Home/Home?partnerid=25162&siteid=5198#home",
+   "ats": "auto",
+   "skip": "Uses BrassRing, which this check cannot read. Check it by hand."
   }
  ]
 }

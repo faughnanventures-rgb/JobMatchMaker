@@ -1,6 +1,6 @@
 // Quick checks for the matching rules. Run with: npm test
 import assert from 'node:assert/strict';
-import { analyzeJob, parseSalary, classifyRemote, relevance, htmlToText, parseDeadline } from '../crawler/analyze.js';
+import { analyzeJob, parseSalary, classifyRemote, relevance, htmlToText, parseDeadline, workAbroad, isGig } from '../crawler/analyze.js';
 import { detect, fetchCompanyJobs, safeTarget, get, unsupported, candidateLinks, linkJobs } from '../crawler/adapters.js';
 import { runCheck } from '../crawler/check.js';
 
@@ -229,5 +229,42 @@ assert.ok(analyzeJob({ id: 'b9', title: 'GIS Analyst', url: 'https://b/9', locat
 assert.ok(analyzeJob({ id: 'b10', title: 'Compliance Analyst', url: 'https://b/10', workplaceType: 'remote', location: 'Remote', html: 'Bank compliance.' }, bco, profile, now).skip, 'an unrelated title is still dropped');
 assert.ok(analyzeJob({ id: 'b11', title: 'Wildlife Biologist', url: 'https://b/11', workplaceType: 'remote', location: 'Remote', html: 'Salary $50,000 - $60,000' }, bco, profile, now).skip, 'pay under the floor is still dropped');
 assert.ok(analyzeJob({ id: 'b12', title: 'Wildlife Biologist', url: 'https://b/12', location: 'Denver, CO', html: 'On site.' }, bco, profile, now).skip, 'a job that is not remote is still dropped');
+
+// Work from anywhere (for living abroad part of the year)
+const full = { level: 'full' };
+assert.equal(workAbroad({ location: 'Remote (Worldwide)', text: '' }, full).abroad, 'anywhere');
+assert.equal(workAbroad({ location: 'Remote', text: 'We are a fully distributed team. You can work from anywhere.' }, full).abroad, 'anywhere');
+assert.equal(workAbroad({ location: 'Remote', text: 'Work from anywhere in the United States.' }, full).abroad, 'ask', '"anywhere in the US" is not anywhere');
+assert.equal(workAbroad({ location: 'Remote - United States', text: 'A fully remote role.' }, full).abroad, 'us-only');
+assert.equal(workAbroad({ location: 'Remote (USA)', text: '' }, full).abroad, 'us-only');
+assert.equal(workAbroad({ location: 'Remote', text: 'Candidates must reside in the United States.' }, full).abroad, 'us-only');
+assert.equal(workAbroad({ location: 'Remote', text: 'We can only hire in the following states: FL, TX.' }, full).abroad, 'us-only');
+assert.equal(workAbroad({ location: 'Remote', text: 'Must be authorized to work in the U.S. A fully remote role.' }, full).abroad, 'ask', 'work authorization alone is not a place limit');
+assert.equal(workAbroad({ location: 'Remote', text: 'Great team.' }, full).abroad, 'ask');
+assert.equal(workAbroad({ location: 'Remote', text: '', anywhere: true }, full).abroad, 'anywhere');
+assert.equal(workAbroad({ location: 'Home-based (Guatemala)', text: '' }, full).abroad, 'ask', 'home-based in a named country may mean living there');
+assert.equal(workAbroad({ location: 'Home-based', text: 'International consultant, home-based.' }, full).abroad, 'anywhere');
+assert.equal(workAbroad({ location: 'Juno Beach, FL', text: '' }, { level: 'local' }).abroad, 'onsite');
+
+// Contract and consulting gigs
+assert.equal(isGig({ title: 'Biodiversity Consultant (1099)' }, ''), true);
+assert.equal(isGig({ title: 'Consultancy: Protected Areas Management Plan' }, ''), true);
+assert.equal(isGig({ title: 'Senior Consultant, Environmental' }, 'Full benefits and a 401k.'), false, 'a salaried consultant title is a job');
+assert.equal(isGig({ title: 'Wildlife Specialist', commitment: 'Freelance' }, ''), true);
+assert.equal(isGig({ title: 'Ecologist' }, 'See the terms of reference for deliverables.'), true);
+assert.equal(parseSalary('Daily rate: USD 350 per day').unit, 'day');
+assert.equal(parseSalary('Daily rate: USD 350 per day').text, '$350 a day');
+
+// Spanish counts in his favor
+const sp = { ...profile, languages: ['Spanish'] };
+const gig = analyzeJob({ id: 'g1', title: 'Wildlife Monitoring Consultant', url: 'https://g/1', workplaceType: 'remote', location: 'Home-based', commitment: 'Consultancy', text: 'Home-based consultancy for species monitoring in Guatemala. Spanish required. Duration of the assignment: 40 days.' }, bco, sp, now).job;
+assert.ok(gig, 'a home-based consultancy is kept');
+assert.equal(gig.employment, 'contract'); assert.equal(gig.abroad, 'ask'); assert.equal(gig.spanish, true);
+assert.ok(gig.fit.includes('Spanish') && gig.fit.includes('Latin America'));
+const plain = analyzeJob({ id: 'g2', title: 'Wildlife Monitoring Consultant', url: 'https://g/2', workplaceType: 'remote', location: 'Home-based', commitment: 'Consultancy', text: 'Home-based consultancy for species monitoring. Duration of the assignment: 40 days.' }, bco, sp, now).job;
+assert.ok(gig.score > plain.score, 'Spanish and Latin America rank higher');
+assert.equal(plain.spanish, false);
+assert.ok(analyzeJob({ id: 'g3', title: 'Coordinador de Monitoreo de Fauna', url: 'https://g/3', workplaceType: 'remote', location: 'Remote', text: 'Consultoría para monitoreo de vida silvestre.' }, bco, sp, now).job, 'a Spanish-language title is understood');
+assert.ok(analyzeJob({ id: 'g4', title: 'Biologist', url: 'https://g/4', workplaceType: 'remote', location: 'Remote', text: 'Fluent Spanish is required.' }, bco, sp, now).job.concerns.some((c) => /fluent or advanced Spanish/.test(c)));
 
 console.log('All checks passed.');

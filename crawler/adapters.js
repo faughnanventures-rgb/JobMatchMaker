@@ -3,7 +3,7 @@
 
 import { decodeEntities, htmlToText } from './analyze.js';
 
-const UA = 'Mozilla/5.0 (compatible; job-watch/1.0; personal job search, twice weekly)';
+const UA = 'Mozilla/5.0 (compatible; job-watch/1.0; personal job search, daily)';
 const MAX_BYTES = 6 * 1024 * 1024;
 
 // Only public https addresses. Blocks localhost, private ranges, and cloud metadata addresses,
