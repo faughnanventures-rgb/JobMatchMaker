@@ -7,6 +7,10 @@ No personal names or details are stored in this project. The match criteria live
 See `SECURITY.md` for the security review and `QA-REPORT.md` for what was tested.
 
 
+## Other kinds of work
+
+Besides environmental and conservation roles, the job boards are also searched for other remote work his skills carry over to (project management, operations, research, compliance, consulting, writing, customer and partner work, AI training, Spanish and bilingual roles). The searches are listed under otherSearches in data/profile.json. These other roles are kept only when the listing is open worldwide or to Barbados and its listed pay reaches minBase ($80,000 a year, or the same over a year for hourly or daily pay). They carry an "Other field" tag, and the Kind of work filter shows either group on its own.
+
 ## How the job list updates
 
 The site pulls fresh jobs itself. When someone opens it and the list is more than 6 hours old, it reads every company site and job board right then (about a minute or two, with a Searching bar), and the Pull fresh jobs now button does the same any time. The result is kept in that browser. No GitHub Actions run or schedule is needed. The function is `api/pull.js`. The GitHub workflow is still in the repo but is not required.

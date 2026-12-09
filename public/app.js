@@ -19,7 +19,7 @@
   const text = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
   const goodKey = (k) => typeof k === 'string' && k.length > 0 && k.length <= 300 && !['__proto__', 'constructor', 'prototype'].includes(k);
   function clean(raw) {
-    const m = { jobs: Object.create(null), stars: Object.create(null), blocked: Object.create(null), requests: [], lastVisit: null, base: { resume: '', cover: '' }, code: '', installSeen: false, showBoards: true, manual: Object.create(null), prefs: { abroad: '', emp: '', layout: 'table' } };
+    const m = { jobs: Object.create(null), stars: Object.create(null), blocked: Object.create(null), requests: [], lastVisit: null, base: { resume: '', cover: '' }, code: '', installSeen: false, showBoards: true, manual: Object.create(null), prefs: { abroad: '', emp: '', field: '', layout: 'table' } };
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return m;
     const each = (o, fn) => { if (o && typeof o === 'object' && !Array.isArray(o)) for (const k of Object.keys(o).slice(0, 5000)) if (goodKey(k)) fn(k, o[k]); };
     each(raw.jobs, (k, v) => {
@@ -41,7 +41,7 @@
     m.code = text(raw.code, 200);
     m.installSeen = raw.installSeen === true;
     m.showBoards = raw.showBoards !== false;
-    if (raw.prefs && typeof raw.prefs === 'object') m.prefs = { abroad: ['', 'anywhere', 'anywhere-ask', 'us-only'].includes(raw.prefs.abroad) ? raw.prefs.abroad : '', emp: ['', 'employee', 'contract'].includes(raw.prefs.emp) ? raw.prefs.emp : '', layout: raw.prefs.layout === 'cards' ? 'cards' : 'table' };
+    if (raw.prefs && typeof raw.prefs === 'object') m.prefs = { abroad: ['', 'anywhere', 'anywhere-ask', 'us-only'].includes(raw.prefs.abroad) ? raw.prefs.abroad : '', emp: ['', 'employee', 'contract'].includes(raw.prefs.emp) ? raw.prefs.emp : '', field: ['', 'environmental', 'other'].includes(raw.prefs.field) ? raw.prefs.field : '', layout: raw.prefs.layout === 'cards' ? 'cards' : 'table' };
     m.lastVisit = text(raw.lastVisit, 40) || null;
     return m;
   }
@@ -121,6 +121,8 @@
     if (ab === 'us-only' && abroadOf(j) !== 'us-only') return false;
     if (r && j.remote?.level !== r) return false;
     if (e && j.employment !== e) return false;
+    const f = $('fField').value;
+    if (f && (j.field === 'other' ? 'other' : 'environmental') !== f) return false;
     if ($('fPay').checked && !j.pay) return false;
     if (min && j.pay && annual(j.pay) < min) return false;
     if ($('fStar').checked && !marks.stars[j.companyId]) return false;
@@ -174,7 +176,7 @@
     const c = co.get(j.companyId) || { name: j.companyId };
     const s = statusOf(j), open = expanded.has(j.id), fresh = isNew(j) && !j.closed;
     const level = Object.hasOwn(LEVEL, j.remote?.level) ? j.remote.level : 'full', ab = abroadOf(j);
-    const tags = [j.employment === 'contract' ? '<span class="tag gig">Gig</span>' : '', j.spanish ? '<span class="tag es">Spanish a plus</span>' : '', fresh ? '<span class="newtag">New</span>' : ''].filter(Boolean).join(' ');
+    const tags = [j.field === 'other' ? `<span class="tag other">Other field: ${esc(j.roleType || 'other')}</span>` : '', j.employment === 'contract' ? '<span class="tag gig">Gig</span>' : '', j.spanish ? '<span class="tag es">Spanish a plus</span>' : '', fresh ? '<span class="newtag">New</span>' : ''].filter(Boolean).join(' ');
     return `<tr class="tsum${fresh ? ' is-new' : ''}">
       <th scope="row"><a href="${esc(safeUrl(j.url))}" target="_blank" rel="noopener noreferrer">${esc(j.title)}<span class="sr"> (opens the posting in a new tab)</span></a><span class="tco">${esc(c.name)}</span>${tags ? `<span class="ttags">${tags}</span>` : ''}</th>
       <td class="t-co">${esc(c.name)}</td>
@@ -201,6 +203,7 @@
       </div>
       <div class="c-job"><h3 id="jt${i}"><a href="${esc(safeUrl(j.url))}" target="_blank" rel="noopener noreferrer">${esc(j.title)}<span class="sr"> (opens the posting in a new tab)</span></a></h3>
         ${board ? `<span class="tag board">From a job board: ${esc(j.board || 'job board')}</span> ` : ''}
+        ${j.field === 'other' ? `<span class="tag other">Other field: ${esc(j.roleType || 'other')}</span> ` : ''}
         ${j.employment === 'contract' ? '<span class="tag gig">Contract or consulting gig</span> ' : ''}
         ${j.spanish ? '<span class="tag es">Spanish a plus</span> ' : ''}
         ${j.closed ? `<span class="tag caution">Posting closed ${esc(fmtDate(noon(j.closedAt || j.lastSeen)))}</span> ` : ''}
@@ -257,9 +260,9 @@
     const failed = (data.health || []).filter((h) => h && h.ok === false).length;
     const d = new Date(data.generatedAt);
     const whenTxt = isNaN(d) ? '' : `Checked ${d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}. `;
-    const anywhere = open.filter((j) => abroadOf(j) === 'anywhere').length, gigs = open.filter((j) => j.employment === 'contract').length;
+    const anywhere = open.filter((j) => abroadOf(j) === 'anywhere').length, gigs = open.filter((j) => j.employment === 'contract').length, others = open.filter((j) => j.field === 'other').length;
     $('summary').innerHTML = `${esc(whenTxt)}<strong>${open.length} to review</strong>${prevVisit ? `, ${fresh} new since your last visit` : ''}.` +
-      (open.length ? ` ${anywhere} can be done from anywhere and ${gigs} ${gigs === 1 ? 'is a' : 'are'} contract or consulting ${gigs === 1 ? 'gig' : 'gigs'}.` : '') +
+      (open.length ? ` ${anywhere} can be done from anywhere and ${gigs} ${gigs === 1 ? 'is a' : 'are'} contract or consulting ${gigs === 1 ? 'gig' : 'gigs'}.${others ? ` ${others} ${others === 1 ? 'is an other role' : 'are other roles'} outside environmental work that can be done from Barbados and pay ${esc('$' + num(data.profile?.minBase || 80000).toLocaleString('en-US'))} or more.` : ''}` : '') +
       (failed ? ` ${failed} company ${failed === 1 ? 'site' : 'sites'} could not be read. <button type="button" class="linklike" data-action="goManual">See the sites to check yourself</button>` : '');
     $('notice').innerHTML = data.sample ? '<p class="notice">These rows come from a manual test, not a live check. They are replaced the first time the scheduled check runs.</p>' : '';
   }
@@ -643,7 +646,7 @@
     else if (el.id === 'vUrl' || el.id === 'vName') { if (el.id === 'vUrl') $('vSave').disabled = true; if (el.id === 'vName') $('vId').value = ''; }
     else if (el.closest('.filters')) {
       if (el.id === 'fBoards') { marks.showBoards = el.checked; save(); }
-      if (el.id === 'fAbroad' || el.id === 'fEmp') { marks.prefs = { ...marks.prefs, abroad: $('fAbroad').value, emp: $('fEmp').value }; save(); }
+      if (el.id === 'fAbroad' || el.id === 'fEmp' || el.id === 'fField') { marks.prefs = { ...marks.prefs, abroad: $('fAbroad').value, emp: $('fEmp').value, field: $('fField').value }; save(); }
       if (el.id === 'fMin') { const floor = num(data.profile?.minBase); if (el.value !== '' && floor && num(el.value) < floor) { el.value = floor; $('ioMsg').textContent = ''; } }
       renderJobs(); say(`${shownCount} ${shownCount === 1 ? 'job' : 'jobs'} shown.`); }
   });
@@ -677,7 +680,7 @@
   const sample = () => { const el = $('sample'); if (!el) throw new Error('no data'); return JSON.parse(el.textContent); };
   if (window.matchMedia('(min-width: 1181px)').matches) $('filt').open = true;
   $('fBoards').checked = marks.showBoards !== false;
-  $('fAbroad').value = marks.prefs.abroad; $('fEmp').value = marks.prefs.emp;
+  $('fAbroad').value = marks.prefs.abroad; $('fEmp').value = marks.prefs.emp; $('fField').value = marks.prefs.field || '';
   fetch('data/jobs.json', { cache: 'no-store', credentials: 'omit' }).then((r) => { note(`data/jobs.json answered ${r.status}`); if (!r.ok) throw new Error('missing'); return r.json(); })
     .then((d) => { const kept = savedLatest(); useData(kept && ageHours(kept) < ageHours(d) ? kept : d); })
     .catch(() => { const kept = savedLatest(); try { useData(kept || sample()); } catch { $('summary').textContent = 'The job list could not be loaded. Try again later.'; } })
