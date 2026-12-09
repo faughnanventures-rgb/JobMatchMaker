@@ -65,7 +65,7 @@
   const today = () => new Date().toISOString().slice(0, 10);
   const say = (msg) => { $('live').textContent = ''; setTimeout(() => { $('live').textContent = msg; }, 60); };
   const TYPE = { renewable: 'Renewable energy', conservation: 'Conservation and research', consulting: 'Consulting', other: 'Other' };
-  const LEVEL = { full: 'Fully remote', preferred: 'Remote, location preferred', restricted: 'Remote, location required', local: 'South Florida, on site or hybrid', abroad: 'Central America, on site', barbados: 'Barbados or Caribbean, on site', onsite: 'On site' };
+  const LEVEL = { full: 'Fully remote', preferred: 'Remote, location preferred', restricted: 'Remote, location required', local: 'South Florida, on site or hybrid', abroad: 'Caribbean or Central America, on site or hybrid', barbados: 'Barbados, on site', onsite: 'On site' };
   const typeName = (c) => (c.region === 'Caribbean' ? 'Barbados and Caribbean' : TYPE[c.type] || '');
 
   let data = { jobs: [], companies: [], health: [] };
@@ -176,7 +176,7 @@
     const c = co.get(j.companyId) || { name: j.companyId };
     const s = statusOf(j), open = expanded.has(j.id), fresh = isNew(j) && !j.closed;
     const level = Object.hasOwn(LEVEL, j.remote?.level) ? j.remote.level : 'full', ab = abroadOf(j);
-    const tags = [j.field === 'other' ? `<span class="tag other">Other field: ${esc(j.roleType || 'other')}</span>` : '', j.employment === 'contract' ? '<span class="tag gig">Gig</span>' : '', j.spanish ? '<span class="tag es">Spanish a plus</span>' : '', fresh ? '<span class="newtag">New</span>' : ''].filter(Boolean).join(' ');
+    const tags = [j.field === 'other' ? `<span class="tag other">Other field: ${esc(j.roleType || 'other')}</span>` : '', j.employment === 'contract' ? '<span class="tag gig">Gig</span>' : '', j.spanish ? '<span class="tag es">Spanish a plus</span>' : '', !j.pay ? '<span class="tag nopay">Pay not listed</span>' : '', fresh ? '<span class="newtag">New</span>' : ''].filter(Boolean).join(' ');
     return `<tr class="tsum${fresh ? ' is-new' : ''}">
       <th scope="row"><a href="${esc(safeUrl(j.url))}" target="_blank" rel="noopener noreferrer">${esc(j.title)}<span class="sr"> (opens the posting in a new tab)</span></a><span class="tco">${esc(c.name)}</span>${tags ? `<span class="ttags">${tags}</span>` : ''}</th>
       <td class="t-co">${esc(c.name)}</td>
@@ -206,6 +206,7 @@
         ${j.field === 'other' ? `<span class="tag other">Other field: ${esc(j.roleType || 'other')}</span> ` : ''}
         ${j.employment === 'contract' ? '<span class="tag gig">Contract or consulting gig</span> ' : ''}
         ${j.spanish ? '<span class="tag es">Spanish a plus</span> ' : ''}
+        ${!j.pay ? '<span class="tag nopay">Pay not listed</span> ' : ''}
         ${j.closed ? `<span class="tag caution">Posting closed ${esc(fmtDate(noon(j.closedAt || j.lastSeen)))}</span> ` : ''}
         ${j.verified === false ? '<span class="tag caution">Not confirmed on the company site</span>' : ''}</div>
       <div class="c-pay"><span class="lab show">Pay</span>${payHtml(j)}</div>
@@ -257,13 +258,13 @@
   function renderSummary() {
     const open = data.jobs.filter((j) => tabOf(j) === 'review');
     const fresh = open.filter(isNew).length;
-    const failed = (data.health || []).filter((h) => h && h.ok === false).length;
+    const failed = (data.health || []).filter((h) => h && h.ok === false && !h.manual).length, byHand = (data.health || []).filter((h) => h && h.manual).length;
     const d = new Date(data.generatedAt);
     const whenTxt = isNaN(d) ? '' : `Checked ${d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}. `;
-    const anywhere = open.filter((j) => abroadOf(j) === 'anywhere').length, gigs = open.filter((j) => j.employment === 'contract').length, others = open.filter((j) => j.field === 'other').length;
+    const anywhere = open.filter((j) => abroadOf(j) === 'anywhere').length, gigs = open.filter((j) => j.employment === 'contract').length, others = open.filter((j) => j.field === 'other').length, noPay = open.filter((j) => !j.pay).length;
     $('summary').innerHTML = `${esc(whenTxt)}<strong>${open.length} to review</strong>${prevVisit ? `, ${fresh} new since your last visit` : ''}.` +
-      (open.length ? ` ${anywhere} can be done from anywhere and ${gigs} ${gigs === 1 ? 'is a' : 'are'} contract or consulting ${gigs === 1 ? 'gig' : 'gigs'}.${others ? ` ${others} ${others === 1 ? 'is an other role' : 'are other roles'} outside environmental work that can be done from Barbados and pay ${esc('$' + num(data.profile?.minBase || 80000).toLocaleString('en-US'))} or more.` : ''}` : '') +
-      (failed ? ` ${failed} company ${failed === 1 ? 'site' : 'sites'} could not be read. <button type="button" class="linklike" data-action="goManual">See the sites to check yourself</button>` : '');
+      (open.length ? ` ${anywhere} can be done from anywhere and ${gigs} ${gigs === 1 ? 'is a' : 'are'} contract or consulting ${gigs === 1 ? 'gig' : 'gigs'}.${others ? ` ${others} ${others === 1 ? 'is an other role' : 'are other roles'} outside environmental work that can be done from Barbados or are based in the Caribbean or Central America. Where pay is listed it reaches ${esc('$' + num(data.profile?.minBase || 80000).toLocaleString('en-US'))}.` : ''}${noPay ? ` ${noPay} ${noPay === 1 ? 'does' : 'do'} not list pay and ${noPay === 1 ? 'is' : 'are'} tagged.` : ''}` : '') +
+      (failed || byHand ? ` ${failed ? `${failed} company ${failed === 1 ? 'site' : 'sites'} could not be read${byHand ? ' and ' : '. '}` : ''}${byHand ? `${byHand} ${byHand === 1 ? 'site needs' : 'sites need'} a check by hand. ` : ''}<button type="button" class="linklike" data-action="goManual">See the sites to check yourself</button>` : '');
     $('notice').innerHTML = data.sample ? '<p class="notice">These rows come from a manual test, not a live check. They are replaced the first time the scheduled check runs.</p>' : '';
   }
 
@@ -287,10 +288,11 @@
       </div>`;
     }).join('');
     $('reqList').innerHTML = marks.requests.map((r, i) => `<li>${esc(r.name)}${r.url ? ' (' + esc(r.url) + ')' : ''} <button type="button" class="btn quiet" data-action="delReq" data-i="${i}">Remove<span class="sr"> ${esc(r.name)}</span></button></li>`).join('');
-    const tried = (data.health || []).filter((h) => h && !h.skipped);
+    const tried = (data.health || []).filter((h) => h && !h.skipped && !h.manual);
+    const handOnly = (data.health || []).filter((h) => h && h.manual);
     const bad = tried.filter((h) => !h.ok);
     $('health').innerHTML = tried.length
-      ? `<p class="lede">Read ${tried.length - bad.length} of ${tried.length} company sites on the last check.${bad.length ? ' A site that could not be read is not the same as no jobs. Whoever maintains this site can fix the link.' : ''}</p>` +
+      ? `<p class="lede">Read ${tried.length - bad.length} of ${tried.length} company sites on the last check.${bad.length ? ' A site that could not be read is not the same as no jobs. Whoever maintains this site can fix the link.' : ''}${handOnly.length ? ` ${handOnly.length} more ${handOnly.length === 1 ? 'site is' : 'sites are'} checked by hand only, because ${handOnly.length === 1 ? 'it' : 'they'} can't be read automatically.` : ''}</p>` +
         ''
       : '<p class="lede">No check has run yet.</p>';
     const boards = Array.isArray(data.boards) ? data.boards.filter((b) => b && typeof b.name === 'string') : [];
@@ -300,12 +302,12 @@
     const lines = [...bad.map((h) => { const c = co.get(h.companyId) || {}; return `${c.name || h.companyId} | ${c.careers || ''} | ${h.error || ''}`; }), ...boards.map((b) => 'Job board | ' + boardLine(b))];
     if (lines.length) $('health').innerHTML += `<label for="badList">Everything above as one list, to copy and send</label><textarea id="badList" class="badlist" readonly rows="6">${esc(lines.join('\n'))}</textarea><p><button type="button" class="btn" data-action="copyHealth">Copy this list</button></p>`;
     // sites to open by hand, oldest check first
-    const mine = bad.filter((h) => co.has(h.companyId) && !marks.blocked[h.companyId]).sort((x, y) => String(marks.manual[x.companyId] || '').localeCompare(String(marks.manual[y.companyId] || '')) || String(co.get(x.companyId).name).localeCompare(String(co.get(y.companyId).name)));
+    const mine = [...bad, ...handOnly].filter((h) => co.has(h.companyId) && !marks.blocked[h.companyId]).sort((x, y) => String(marks.manual[x.companyId] || '').localeCompare(String(marks.manual[y.companyId] || '')) || String(co.get(x.companyId).name).localeCompare(String(co.get(y.companyId).name)));
     $('manualList').innerHTML = mine.length ? mine.map((h) => {
-      const c = co.get(h.companyId), dead = /not found/i.test(h.error || '');
+      const c = co.get(h.companyId), dead = !h.manual && /not found/i.test(h.error || '');
       let link = safeUrl(c.careers); if (dead) { try { link = new URL('/', c.careers).href; } catch { /* keep */ } }
       const last = marks.manual[c.id];
-      return `<li><span><a href="${esc(link)}" target="_blank" rel="noopener noreferrer">${esc(c.name)}<span class="sr"> (opens ${dead ? 'their home page' : 'their careers page'} in a new tab)</span></a><span class="sub">${dead ? 'The careers link is out of date, so this opens their home page. ' : ''}${last ? 'You last checked ' + esc(fmtDate(noon(last))) + '.' : 'Not checked yet.'}</span></span>
+      return `<li><span><a href="${esc(link)}" target="_blank" rel="noopener noreferrer">${esc(c.name)}<span class="sr"> (opens ${dead ? 'their home page' : 'their careers page'} in a new tab)</span></a><span class="sub">${h.manual ? esc(h.error || '') + ' ' : ''}${dead ? 'The careers link is out of date, so this opens their home page. ' : ''}${last ? 'You last checked ' + esc(fmtDate(noon(last))) + '.' : 'Not checked yet.'}</span></span>
         <button type="button" class="btn quiet" data-action="manualDone" data-co="${esc(c.id)}">I checked this<span class="sr">: ${esc(c.name)}</span></button></li>`;
     }).join('') : '<li><span>Every company site was read on the last check. Nothing to do by hand.</span></li>';
   }

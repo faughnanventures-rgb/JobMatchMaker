@@ -122,6 +122,7 @@ input[type="checkbox"] { width: 24px; height: 24px; accent-color: var(--water); 
 .ab-anywhere { color: var(--moss); } .ab-us-only { color: var(--ink-soft); } .ab-ask { color: var(--warn); }
 .tag.other { border-color: var(--ink); color: var(--ink); font-weight: 600; }
 .tag.gig { border-color: var(--moss); color: var(--moss); font-weight: 600; } .tag.es { border-color: var(--water); color: var(--water); }
+.tag.nopay { border-color: var(--warn); color: var(--warn); }
 .note { margin: 2px 0 0; color: var(--ink-soft); font-size: 0.86rem; overflow-wrap: anywhere; }
 .c-concerns ul { margin: 0; padding-left: 16px; }
 .c-concerns li { margin-bottom: 2px; }

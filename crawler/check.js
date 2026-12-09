@@ -17,6 +17,8 @@ export async function runCheck({ companies, profile, prev, cache, fetchJobs, boa
   for (const company of companies) {
     if (company.skip) { health.push({ companyId: company.id, ok: true, skipped: true, note: String(company.skip) }); continue; }
     const mine = before.filter((j) => j.companyId === company.id);
+    // Sites that can't be read automatically go straight to the list to check by hand.
+    if (company.manual) { jobs.push(...mine); health.push({ companyId: company.id, ok: false, manual: true, error: String(company.manual).slice(0, 200) }); continue; }
     try {
       const { method, jobs: raw, detected } = await fetchJobs(company, cache);
       if (detected) cache[company.id] = { ...detected, from: company.careers };
